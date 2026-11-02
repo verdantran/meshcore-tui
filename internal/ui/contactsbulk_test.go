@@ -127,7 +127,7 @@ func TestBulkRemovalStopsAndReportsFailures(t *testing.T) {
 	t.Parallel()
 	h := tripHarness(t)
 	c := &h.m.contacts
-	c.removing = &bulkRemoval{keys: [][32]byte{{1}, {2}, {3}, {4}}, names: []string{"A", "B", "C", "D"}}
+	c.removing = &bulkRemoval{radio: h.m.radio, keys: [][32]byte{{1}, {2}, {3}, {4}}, names: []string{"A", "B", "C", "D"}}
 	c.overlay = removingOverlay
 	if cmd := h.m.bulkRemoved(bulkRemovedMsg{key: [32]byte{1}, err: errors.New("no")}); cmd == nil {
 		t.Fatal("goes on after a failure")
@@ -142,5 +142,27 @@ func TestBulkRemovalStopsAndReportsFailures(t *testing.T) {
 	}
 	if l := h.lastLog(); !strings.Contains(l, "REMOVED  1 contact") || !strings.Contains(l, "stopped with 2 to go") || !strings.Contains(l, "1 couldn't be: A") {
 		t.Errorf("summary: %q", l)
+	}
+}
+
+func TestAnotherRadioTakesNoneOfTheMarks(t *testing.T) {
+	t.Parallel()
+	h := tripHarness(t)
+	c := &h.m.contacts
+	c.removing = &bulkRemoval{radio: h.m.radio, keys: [][32]byte{{1}, {2}, {3}}, names: []string{"A", "B", "C"}}
+	c.overlay = removingOverlay
+	h.m.radio = &stubRadio{ch: make(chan radio.Event)} // as if another radio had been connected meanwhile
+	if cmd := h.m.bulkRemoved(bulkRemovedMsg{key: [32]byte{1}}); cmd == nil || c.removing != nil {
+		t.Fatal("a removal stops when the radio changes, and resyncs")
+	}
+	if l := h.lastLog(); !strings.Contains(l, "stopped with 2 to go") {
+		t.Errorf("summary: %q", l)
+	}
+
+	c.marks[[32]byte{0x44, 0}] = true
+	c.removing, c.overlay = &bulkRemoval{}, removingOverlay
+	h.m.dial(Target{Kind: "SIM", Addr: "demo"})
+	if len(c.marks) != 0 || c.removing != nil || c.overlay != noOverlay {
+		t.Error("connecting a radio drops the marks and any removal")
 	}
 }

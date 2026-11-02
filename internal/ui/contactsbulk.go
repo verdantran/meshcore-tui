@@ -27,6 +27,7 @@ func (m *Model) quiet(ct radio.Contact) bool {
 
 // bulkRemoval is removing marked contacts one at a time, so it shows progress and can stop.
 type bulkRemoval struct {
+	radio  radio.Radio // the one it started on: the same contacts on another are left alone
 	keys   [][32]byte
 	names  []string
 	done   int
@@ -88,7 +89,7 @@ func (m *Model) marked() []radio.Contact {
 
 func (m *Model) startBulkRemove() tea.Cmd {
 	c := &m.contacts
-	b := &bulkRemoval{}
+	b := &bulkRemoval{radio: m.radio}
 	for _, ct := range m.marked() {
 		b.keys, b.names = append(b.keys, ct.Key), append(b.names, ct.Name)
 	}
@@ -102,8 +103,7 @@ func (m *Model) startBulkRemove() tea.Cmd {
 
 func (m *Model) removeNext() tea.Cmd {
 	b := m.contacts.removing
-	k := b.keys[b.done]
-	r := m.radio
+	k, r := b.keys[b.done], b.radio
 	return m.radioCall(func(ctx context.Context) tea.Msg { return bulkRemovedMsg{k, r.RemoveContact(ctx, k)} })
 }
 
@@ -123,6 +123,7 @@ func (m *Model) bulkRemoved(msg bulkRemovedMsg) tea.Cmd {
 		}
 	}
 	b.done++
+	b.stop = b.stop || m.radio != b.radio
 	if b.done < len(b.keys) && !b.stop {
 		return m.removeNext()
 	}
@@ -139,6 +140,15 @@ func (m *Model) bulkRemoved(msg bulkRemovedMsg) tea.Cmd {
 	m.addLog(m.now, what, tone)
 	c.removing, c.overlay, c.full, c.sel = nil, noOverlay, false, 0
 	return m.syncContacts()
+}
+
+// forgetMarks drops marks and any removal under way, as when another radio is connected.
+func (c *contactsModel) forgetMarks() {
+	clear(c.marks)
+	c.removing = nil
+	if c.overlay == removeManyOverlay || c.overlay == removingOverlay {
+		c.overlay = noOverlay
+	}
 }
 
 // nameList is a few names, and how many more.

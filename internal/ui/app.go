@@ -279,6 +279,7 @@ func (m *Model) Init() tea.Cmd {
 
 func (m *Model) dial(t Target) tea.Cmd {
 	m.closeRadio()
+	m.contacts.forgetMarks() // they're of this radio's contacts, and another may have the same ones
 	m.target = t
 	if m.adm.local {
 		m.adm.local, m.adm.opened = false, false
