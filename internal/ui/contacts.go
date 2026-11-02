@@ -42,6 +42,8 @@ const (
 	autoOverlay
 	pruneOverlay
 	importConfirmOverlay
+	removeManyOverlay
+	removingOverlay
 )
 
 var typeFilters = []struct {
@@ -69,17 +71,20 @@ type traceRun struct {
 }
 
 type contactsModel struct {
-	sel        int
-	typeFilter int
-	sortBy     int
-	filter     lineEdit
-	filtering  bool
-	heardView  bool
-	heard      []heardNode
-	heardIdx   map[[32]byte]int // where each key is in heard
-	heardRev   int              // counts changes to heard nodes' names and keys
-	heardSel   int
-	full       bool
+	sel         int
+	typeFilter  int
+	heardFilter int // which of heardFilters
+	marks       map[[32]byte]bool
+	removing    *bulkRemoval
+	sortBy      int
+	filter      lineEdit
+	filtering   bool
+	heardView   bool
+	heard       []heardNode
+	heardIdx    map[[32]byte]int // where each key is in heard
+	heardRev    int              // counts changes to heard nodes' names and keys
+	heardSel    int
+	full        bool
 
 	advert      map[[32]byte]radio.AdvertPath
 	traces      map[uint32]*traceRun
@@ -105,7 +110,7 @@ type contactsModel struct {
 func newContacts() contactsModel {
 	return contactsModel{advert: map[[32]byte]radio.AdvertPath{}, traces: map[uint32]*traceRun{},
 		lastTrace: map[[32]byte]uint32{}, discovering: map[[32]byte]time.Time{}, arrived: map[[32]byte]entrance{}, found: map[[32]byte]radio.PathFound{},
-		heardIdx: map[[32]byte]int{}}
+		heardIdx: map[[32]byte]int{}, marks: map[[32]byte]bool{}}
 }
 
 // Messages from radio calls made on the Contacts screen.
@@ -227,7 +232,7 @@ func (m *Model) contactRows() []radio.Contact {
 	want, favOnly := typeFilters[c.typeFilter].typ, typeFilters[c.typeFilter].fav
 	q := fold(c.filter.text)
 	for _, ct := range m.chat.Contacts() {
-		if want != 0 && ct.Type != want || favOnly && ct.Flags&radio.FlagFavourite == 0 {
+		if want != 0 && ct.Type != want || favOnly && ct.Flags&radio.FlagFavourite == 0 || !m.quiet(ct) {
 			continue
 		}
 		if q != "" && !strings.Contains(fold(ct.Name), q) && !strings.Contains(fold(radio.KeyHex(ct.Key[:1])), q) {
@@ -457,6 +462,8 @@ func (m *Model) contactsMsg(msg tea.Msg) (tea.Cmd, bool) {
 		} else {
 			c.auto, c.autoReady = msg.auto, true
 		}
+	case bulkRemovedMsg:
+		return m.bulkRemoved(msg), true
 	case opDoneMsg:
 		if msg.err != nil {
 			m.fail(msg.what + "  " + radio.Explain(msg.err))
@@ -495,13 +502,37 @@ func (m *Model) contactsKey(s string) (tea.Cmd, bool) {
 	case "/":
 		c.filtering, c.filter = true, lineEdit{}
 	case "esc":
-		if c.filter.text == "" {
+		switch {
+		case c.filter.text != "":
+			c.filter = lineEdit{}
+		case len(c.marks) > 0:
+			clear(c.marks)
+		default:
 			return nil, false
 		}
-		c.filter = lineEdit{}
 	case "F":
 		c.typeFilter = (c.typeFilter + 1) % len(typeFilters)
 		c.sel = 0
+	case "H":
+		c.heardFilter = (c.heardFilter + 1) % len(heardFilters)
+		c.sel = 0
+	case "*":
+		m.markShown()
+	case "x":
+		if len(m.marked()) > 0 {
+			c.overlay = removeManyOverlay
+			return nil, true
+		}
+		if !have {
+			return nil, false
+		}
+		return m.contactAction(s, ct)
+	case "space":
+		if !have {
+			return nil, false
+		}
+		m.mark(ct)
+		return m.onSelectContact(), true
 	case "o":
 		c.sortBy = (c.sortBy + 1) % len(sortNames)
 	case "a":
@@ -720,11 +751,22 @@ func (m *Model) openPrune() {
 func (m *Model) overlayKey(s string) tea.Cmd {
 	c := &m.contacts
 	ct, _ := m.selectedContact()
+	if c.overlay == removingOverlay {
+		if s == "esc" && c.removing != nil {
+			c.removing.stop = true
+		}
+		return nil
+	}
 	if s == "esc" {
 		c.overlay = noOverlay
 		return nil
 	}
 	switch c.overlay {
+	case removeManyOverlay:
+		if s == "y" {
+			return m.startBulkRemove()
+		}
+		c.overlay = noOverlay
 	case shareOverlay:
 		if s == "y" && c.link != "" {
 			m.addLog(m.now, "COPIED  link for "+ct.Name, radio.ToneOK)
