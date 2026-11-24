@@ -95,6 +95,7 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 |---|---|---|
 | `ver` |  | The firmware version and build date. |
 | `board` |  | The board's name. |
+| `power` |  | Battery millivolts, and whether USB, solar, an external supply or the charger is active. |
 | `clock` |  | The node's clock. |
 | `clock sync` |  | Sets the node's clock from the time this message was sent. |
 | `time` | `<epoch seconds>` | Sets the node's clock; it only moves forwards. |

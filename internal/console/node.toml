@@ -16,6 +16,11 @@ help = "The board's name."
 
 [[command]]
 group = "The node"
+words = "power"
+help = "Battery millivolts, and whether USB, solar, an external supply or the charger is active."
+
+[[command]]
+group = "The node"
 words = "clock"
 help = "The node's clock."
 
