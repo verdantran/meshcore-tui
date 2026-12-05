@@ -562,3 +562,57 @@ func TestStatsScrollsWhenStacked(t *testing.T) {
 		t.Fatalf("g should go back to the top:\n%s", got)
 	}
 }
+
+func TestDeviceFEMRxGain(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.keys("6")
+	h.until("settings", func() bool { return h.m.device.loaded })
+	h.moveTo("femrx")
+	if !strings.Contains(h.screen(), "Front-end receive amplifier") {
+		t.Fatalf("the simulated Heltec V4 gets the row:\n%s", h.screen())
+	}
+
+	h.key(tea.KeyEnter)
+	if !strings.Contains(h.screen(), "TURN OFF THE RECEIVE AMPLIFIER") {
+		t.Fatalf("turning it off asks first:\n%s", h.screen())
+	}
+	h.keys("n")
+	if *h.m.device.fem != true {
+		t.Fatal("cancelled")
+	}
+	h.key(tea.KeyEnter)
+	h.keys("y")
+	h.reloaded()
+	if reply, _ := h.s.RunCLI(t0ctx, "get radio.fem.rxgain"); reply != "> off" || *h.m.device.fem {
+		t.Fatalf("off: radio says %q", reply)
+	}
+
+	h.moveTo("femrx")
+	h.key(tea.KeyEnter)
+	h.reloaded()
+	if h.m.device.prompt == devConfirm || !*h.m.device.fem || !strings.Contains(h.lastLog(), "FEM RX GAIN ON") {
+		t.Fatalf("turning it on doesn't ask: %s", h.lastLog())
+	}
+
+	h.m.ready.Device.Code = 13
+	h.keys("u")
+	h.reloaded()
+	for _, r := range h.m.deviceRows() {
+		if r.id == "femrx" {
+			t.Error("older firmware has no console to ask, so no row")
+		}
+	}
+}
+
+func TestFEMState(t *testing.T) {
+	for reply, want := range map[string]string{"> on": "on", "> off": "off", "Error: unsupported": "none", "Unknown command": "none", "": "none"} {
+		got := "none"
+		if s := femState(reply); s != nil {
+			got = onOff(*s)
+		}
+		if got != want {
+			t.Errorf("%q reads as %s, want %s", reply, got, want)
+		}
+	}
+}

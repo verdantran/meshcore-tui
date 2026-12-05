@@ -78,6 +78,7 @@ type deviceModel struct {
 	s        radio.Settings
 	vars     []radio.Var
 	storage  radio.Storage
+	fem      *bool     // the front-end receive amplifier; nil when the radio can't switch it
 	clock    time.Time // the radio's clock, as read at clockAt
 	clockAt  time.Time
 	loaded   bool
@@ -105,6 +106,7 @@ type devLoadedMsg struct {
 	s       radio.Settings
 	vars    []radio.Var
 	storage radio.Storage
+	fem     *bool
 	clock   time.Time
 	err     error
 }
@@ -138,6 +140,7 @@ func (m *Model) loadDevice() tea.Cmd {
 		return nil
 	}
 	m.device.loading = true
+	console := m.hasConsole()
 	return m.radioCall(func(ctx context.Context) tea.Msg {
 		s, err := d.Settings(ctx)
 		if err != nil {
@@ -146,8 +149,50 @@ func (m *Model) loadDevice() tea.Cmd {
 		vars, _ := d.CustomVars(ctx)
 		storage, _ := d.Storage(ctx)
 		clock, _ := d.Clock(ctx)
-		return devLoadedMsg{s: s, vars: vars, storage: storage, clock: clock}
+		var fem *bool
+		if console {
+			if reply, err := d.RunCLI(ctx, "get radio.fem.rxgain"); err == nil {
+				fem = femState(reply)
+			}
+		}
+		return devLoadedMsg{s: s, vars: vars, storage: storage, fem: fem, clock: clock}
 	})
+}
+
+// femState reads the reply to `get radio.fem.rxgain`. Only a board that can switch its amplifier answers on or
+// off; others say "Error: unsupported" or "Unknown command".
+func femState(reply string) *bool {
+	switch strings.TrimSpace(reply) {
+	case "> on":
+		on := true
+		return &on
+	case "> off":
+		off := false
+		return &off
+	}
+	return nil
+}
+
+func (m *Model) femRow() devRow {
+	on := *m.device.fem
+	what := "FEM RX GAIN " + strings.ToUpper(onOff(!on))
+	op := func(ctx context.Context, d radio.Device) error {
+		reply, err := d.RunCLI(ctx, "set radio.fem.rxgain "+onOff(!on))
+		if err == nil && !strings.HasPrefix(reply, "OK") {
+			err = errors.New(reply)
+		}
+		return err
+	}
+	return devRow{id: "femrx", group: "Radio", label: "Front-end receive amplifier", value: onOff(on), kind: rowToggle,
+		hint: "Helps the radio hear weaker signals. Off can help next to a strong transmitter.",
+		press: func(m *Model) tea.Cmd {
+			if !on {
+				return m.runOp("femrx", what, op, true)
+			}
+			m.device.prompt, m.device.confirm = devConfirm, devConfirmation{title: "TURN OFF THE RECEIVE AMPLIFIER",
+				warning: "Off, the radio can't hear weaker signals, and some nodes you hear now may go quiet.", id: "femrx", what: what, op: op}
+			return nil
+		}}
 }
 
 // runOp sends one change; the settings are read again afterwards so the screen shows what the radio holds.
@@ -170,7 +215,7 @@ func (m *Model) deviceMsg(msg tea.Msg) tea.Cmd {
 			m.fail("DEVICE  couldn't read the settings: " + radio.Explain(msg.err))
 			return nil
 		}
-		dm.s, dm.vars, dm.storage, dm.loaded, dm.err = msg.s, msg.vars, msg.storage, true, nil
+		dm.s, dm.vars, dm.storage, dm.fem, dm.loaded, dm.err = msg.s, msg.vars, msg.storage, msg.fem, true, nil
 		dm.clock, dm.clockAt = msg.clock, m.now
 	case devOpMsg:
 		delete(dm.busy, msg.id)
@@ -400,6 +445,10 @@ func (m *Model) deviceRows() []devRow {
 			func(i int) devOp { return m.otherOp(func(o *radio.Other) { o.TelemetryLoc = i }) }),
 		m.cycleRow("telenv", "Messaging", "Share sensor readings with", o.TelemetryEnv, shareNames, "", "TELEMETRY ENVIRONMENT",
 			func(i int) devOp { return m.otherOp(func(o *radio.Other) { o.TelemetryEnv = i }) }),
+	}
+	if dm.fem != nil {
+		i := slices.IndexFunc(rows, func(r devRow) bool { return r.id == "tx" })
+		rows = slices.Insert(rows, i+1, m.femRow())
 	}
 	if s.HasScope {
 		scope := s.Scope
