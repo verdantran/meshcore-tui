@@ -13,7 +13,7 @@ go test ./...
 go run ./cmd/meshcore-tui --demo   # a simulated mesh, no radio needed
 ```
 
-`go test -short ./...` skips the frame-time check, which is slow on a busy machine. CI also runs `gofmt -l .`, which must print nothing, and `govulncheck`. It runs on pull requests and on main, so a branch is tested once it has a pull request, and a change only to Markdown, `docs/` or the licence runs nothing.
+`go test -short ./...` skips the frame-time check, which is slow on a busy machine. CI also runs `gofmt -l .`, which must print nothing, and `govulncheck`. It runs on pull requests and on main, so a branch is tested once it has a pull request, and a change only to Markdown, `docs/` or the licence runs nothing. govulncheck also runs daily on main, and opens an issue if it finds anything.
 
 ## Tests
 
@@ -27,6 +27,7 @@ go run ./cmd/meshcore-tui --demo   # a simulated mesh, no radio needed
 - `THIRD_PARTY_NOTICES`: run `sh scripts/notices.sh` after adding or updating a dependency, or embedding third-party data. CI fails if it's out of date.
 - `docs/themes/*.svg`: run `go run ./scripts/swatches` after changing a theme.
 - `internal/mapview/world.json.gz`: `go generate ./internal/mapview` rebuilds the built-in world map.
+- `docs/console.md`: run `go run ./scripts/consoledoc` after changing a console table (`internal/console/*.toml`, `internal/admin/settings.toml`). The tables follow MeshCore's firmware source, and the Scheduled workflow opens an issue when a release is newer than the version their headers name.
 
 ## Style
 
