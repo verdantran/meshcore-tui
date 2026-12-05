@@ -431,6 +431,7 @@ type SigKey struct {
 const (
 	bindsPerKey = 8
 	bindsMax    = 4096
+	revokedMax  = 4096
 )
 
 // SigKeys are the signing keys radios have vouched for, and the keys revoked.
@@ -490,10 +491,10 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 			ON CONFLICT (key, radio) DO UPDATE SET ts = max(ts, excluded.ts), seen = excluded.seen`,
 			[]any{k.Key[:], k.Radio[:], k.TS, at.UnixMilli()}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE key = ? AND proven = 0
-			ORDER BY seen DESC LIMIT -1 OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_bindings WHERE key = ? AND proven = 1)))`,
+			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_bindings WHERE key = ? AND proven = 1)))`,
 			[]any{k.Key[:], bindsPerKey, k.Key[:]}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 0
-			ORDER BY seen DESC LIMIT -1 OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_bindings WHERE proven = 1)))`,
+			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_bindings WHERE proven = 1)))`,
 			[]any{bindsMax}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {
@@ -509,10 +510,23 @@ func (s *Store) ProveSigKey(key, radio [32]byte) error {
 	return err
 }
 
-// RevokeSigKey marks a signing key revoked for good.
+// RevokeSigKey marks a signing key revoked. Past revokedMax, the oldest revocations of keys no longer bound
+// go, so binding and revoking throwaway keys can't grow the table without end.
 func (s *Store) RevokeSigKey(key [32]byte, ts uint32) error {
-	_, err := s.db.Exec(`INSERT INTO sig_revoked (key, ts) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`, key[:], ts)
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT INTO sig_revoked (key, ts) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`, key[:], ts); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM sig_revoked WHERE rowid IN (SELECT rowid FROM sig_revoked
+		WHERE key NOT IN (SELECT key FROM sig_bindings) ORDER BY rowid DESC LIMIT -1
+		OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_revoked WHERE key IN (SELECT key FROM sig_bindings))))`, revokedMax); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Pin is the key a display name is trusted to sign with.

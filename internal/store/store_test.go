@@ -473,3 +473,39 @@ func TestHistoryIsPrivate(t *testing.T) {
 		t.Errorf("its folder is %v", st.Mode().Perm())
 	}
 }
+
+func TestSigKeyLimits(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(1795000000, 0)
+	key, real := [32]byte{1}, [32]byte{2}
+	if err := s.BindSigKey(SigKey{Key: key, Radio: real, TS: 1}, at); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ProveSigKey(key, real); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 20 {
+		if err := s.BindSigKey(SigKey{Key: key, Radio: [32]byte{3, byte(i)}, TS: 1}, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	binds, _, _ := s.SigKeys()
+	proven := false
+	for _, b := range binds {
+		proven = proven || b.Radio == real && b.Proven
+	}
+	if len(binds) > bindsPerKey || !proven {
+		t.Fatalf("%d bindings, proven kept = %v", len(binds), proven)
+	}
+	for i := range revokedMax + 50 {
+		if err := s.RevokeSigKey([32]byte{4, byte(i), byte(i >> 8)}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, rev, _ := s.SigKeys(); len(rev) > revokedMax {
+		t.Fatalf("%d revocations kept", len(rev))
+	}
+}
