@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"maps"
@@ -28,18 +29,23 @@ import (
 // and per message with ctrl+s, since each signed message is two packets.
 
 const (
-	sigHold    = 15 * time.Minute // every signature is kept this long, for messages it may yet be for
-	sigHeld    = 256              // and at most this many at once
-	sigFresh   = 15 * time.Minute // a message that took longer than this to arrive is too old to vouch for
-	sigQueued  = 24 * time.Hour   // the same for one the radio held while the app was away
-	sigWait    = 30 * time.Second // after this, a message from someone who signs, without a signature, is flagged
-	signingMin = "v1.15.0"        // the firmware that sends and receives channel datagrams
-	senderMax  = 24               // cells a sender's name may take in a message's header
+	sigHold    = 15 * time.Minute    // every signature is kept this long, for messages it may yet be for
+	sigHeld    = 256                 // and at most this many at once
+	sigFresh   = 15 * time.Minute    // a message that took longer than this to arrive is too old to vouch for
+	sigQueued  = 24 * time.Hour      // the same for one the radio held while the app was away
+	sigWait    = 30 * time.Second    // after this, a message from someone who signs, without a signature, is flagged
+	signingMin = "v1.15.0"           // the firmware that sends and receives channel datagrams
+	senderMax  = 24                  // cells a sender's name may take in a message's header
+	bindEvery  = 24 * time.Hour      // how often our binding goes out again on a channel we sign on
+	bindRetry  = 2 * time.Minute     // and how soon after one that didn't go
+	bindLive   = 30 * 24 * time.Hour // a radio's binding signed longer ago than this no longer marks its v1 signatures radio-only
+	keySkew    = time.Hour           // a binding or revocation dated further ahead than this is refused
 )
 
 type pendingSig struct {
 	idx   int
 	d     signing.Datagram
+	v2    bool
 	at    time.Time
 	on    int64     // the message it was put on, if any
 	onSig store.Sig // and what it showed there
@@ -143,6 +149,133 @@ func (m *Model) toggleChannelSigning() {
 type signedSentMsg struct {
 	send    chat.Send
 	signErr error
+	key     []byte // the radio's, or a v2 signing key
+	bound   bool   // our binding went out first
+}
+
+// unlocking is the composer asking for the signing key's passphrase.
+type unlocking struct {
+	text  string
+	convo store.Convo
+	retry *store.Message // a failed message being sent again, rather than text being composed
+	pass  lineEdit
+	busy  bool
+	err   string
+}
+
+type unlockedMsg struct {
+	priv ed25519.PrivateKey
+	err  error
+}
+
+func (m *Model) keyfilePath() string {
+	if m.opt.Config == nil {
+		return ""
+	}
+	return m.opt.Config.Messages.SigningKey
+}
+
+func (m *Model) unlockKey(s string) (tea.Cmd, bool) {
+	u := m.chats.unlock
+	if u.busy {
+		return nil, true
+	}
+	switch s {
+	case "esc":
+		if u.retry == nil {
+			m.chats.input = lineEdit{}
+			m.chats.input.insert(u.text)
+		}
+		m.chats.unlock = nil
+	case "enter":
+		u.busy, u.err = true, ""
+		pass, path := u.pass.text, m.keyfilePath()
+		u.pass = lineEdit{}
+		return func() tea.Msg {
+			k, err := signing.LoadKeyfile(path)
+			if err != nil {
+				return unlockedMsg{err: err}
+			}
+			priv, err := k.UnlockPassphrase(pass)
+			return unlockedMsg{priv: priv, err: err}
+		}, true
+	default:
+		u.pass.key(s)
+	}
+	return nil, true
+}
+
+func (m *Model) unlocked(r unlockedMsg) tea.Cmd {
+	u := m.chats.unlock
+	if u == nil { // gave up meanwhile
+		signing.Wipe(r.priv)
+		return nil
+	}
+	if r.err != nil {
+		u.busy, u.err = false, r.err.Error()
+		return nil
+	}
+	m.chats.unlock = nil
+	var send chat.Send
+	var err error
+	if u.retry != nil {
+		_, send, err = m.chat.Retry(*u.retry, m.now)
+	} else {
+		_, send, err = m.chat.Compose(u.convo, u.text, m.now)
+	}
+	if err != nil {
+		signing.Wipe(r.priv)
+		m.fail(err.Error())
+		return nil
+	}
+	if u.retry != nil {
+		delete(m.chats.failed, u.retry.ID)
+		m.addLog(m.now, "RETRYING  "+m.chat.Title(u.convo), radio.ToneInfo)
+	} else {
+		m.chats.input, m.chats.scroll, m.chats.signFlip, m.chats.emoji = lineEdit{}, 0, false, nil
+	}
+	m.refreshChats()
+	return m.signedSendV2Cmd(send, m.chat.Title(u.convo), r.priv)
+}
+
+// signedSendV2Cmd signs with an unlocked v2 key, wiped after, sending the radio's binding first once a day.
+func (m *Model) signedSendV2Cmd(s chat.Send, channel string, priv ed25519.PrivateKey) tea.Cmd {
+	signer, _ := m.radio.(radio.Signer)
+	self := m.ready.Self.PubKey
+	pub := [32]byte(priv.Public().(ed25519.PublicKey))
+	if m.chats.bindSent == nil {
+		m.chats.bindSent = map[int]time.Time{}
+	}
+	bind := !m.now.Before(m.chats.bindSent[s.Idx])
+	if bind {
+		m.chats.bindSent[s.Idx] = m.now.Add(bindRetry) // until it's known to have gone
+	}
+	bindTS := uint32(m.now.Unix())
+	if err := m.chat.BindSigKey(store.SigKey{Key: pub, Radio: self, TS: bindTS}, m.now); err == nil {
+		m.chats.sigKeys = nil
+	}
+	return func() tea.Msg {
+		defer signing.Wipe(priv)
+		ctx, cancel := context.WithTimeout(context.Background(), sendLimit)
+		defer cancel()
+		if bind {
+			rsig, err := signer.Sign(ctx, signing.BindInput(self, pub, bindTS))
+			if err == nil {
+				err = signer.SendChannelData(ctx, s.Idx, signing.DataType, signing.Binding{Key: pub, TS: bindTS, Sig: rsig}.Bytes())
+			}
+			if err != nil {
+				return sendResultMsg{send: s, err: fmt.Errorf("the radio didn't vouch for the signing key: %w", err)}
+			}
+		}
+		ts, err := signer.SendChannelAt(ctx, s.Idx, s.Text)
+		if err != nil {
+			return sendResultMsg{send: s, err: err}
+		}
+		d := signing.DatagramV2{TS: ts, KeyID: [8]byte(pub[:8])}
+		copy(d.Sig[:], ed25519.Sign(priv, signing.CanonicalV2(self, channel, ts, s.Text)))
+		err = signer.SendChannelData(ctx, s.Idx, signing.DataType, d.Bytes())
+		return signedSentMsg{send: s, signErr: err, key: pub[:], bound: bind}
+	}
 }
 
 // signedSendCmd sends a channel message, then its signature: the radio signs the message with its own key.
@@ -159,17 +292,20 @@ func (m *Model) signedSendCmd(s chat.Send, channel string) tea.Cmd {
 		if err == nil {
 			err = signer.SendChannelData(ctx, s.Idx, signing.DataType, signing.Datagram{TS: ts, Sig: sig, KeyID: [8]byte(m.ready.Self.PubKey[:8])}.Bytes())
 		}
-		return signedSentMsg{s, err}
+		return signedSentMsg{send: s, signErr: err, key: m.ready.Self.PubKey[:]}
 	}
 }
 
 func (m *Model) signedSent(r signedSentMsg) tea.Cmd {
 	cmd := m.chatResult(sendResultMsg{send: r.send})
+	if r.bound {
+		m.chats.bindSent[r.send.Idx] = m.now.Add(bindEvery)
+	}
 	if r.signErr != nil {
 		m.addLog(m.now, "SENT UNSIGNED  the message went, but its signature didn't: "+radio.Explain(r.signErr), radio.ToneWarn)
 		return cmd
 	}
-	if err := m.chat.SetSig(r.send.ID, store.SigValid, m.ready.Self.PubKey[:]); err != nil {
+	if err := m.chat.SetSig(r.send.ID, store.SigValid, r.key); err != nil {
 		m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
 	}
 	m.chatsChanged(sendConvo(r.send))
@@ -232,7 +368,10 @@ func (m *Model) knownKeys() [][32]byte {
 
 // check verifies a signature over a message with every known key it could be. A valid one is stale when the
 // message is old or the signature has already vouched for another.
-func (m *Model) check(d signing.Datagram, channel string, msg store.Message) (store.Sig, []byte) {
+func (m *Model) check(d signing.Datagram, v2 bool, channel string, msg store.Message) (store.Sig, []byte) {
+	if v2 {
+		return m.checkV2(signing.DatagramV2(d), channel, msg)
+	}
 	tried := false
 	for _, k := range m.knownKeys() {
 		if !d.Matches(k) {
@@ -240,21 +379,10 @@ func (m *Model) check(d signing.Datagram, channel string, msg store.Message) (st
 		}
 		tried = true
 		if d.Verify(k, channel, msg.Text) {
-			fresh := sigFresh
-			if _, ok := m.chats.queued[msg.ID]; ok {
-				fresh = sigQueued
-				if last := m.chat.LastRun(); !last.IsZero() {
-					fresh = min(fresh, max(msg.RecvAt.Sub(last), 0)+sigFresh) // so it was sent since the app last had the radio
-				}
+			if m.hasV2(k) {
+				return store.SigRadioOnly, k[:]
 			}
-			if u, ok := m.chats.usedSigs[d.Sig]; ok && u.id != msg.ID || msg.RecvAt.Sub(msg.SentAt).Abs() > fresh {
-				return store.SigStale, k[:]
-			}
-			again, err := m.chat.SignedBefore(msg, k[:])
-			if err != nil {
-				m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
-			}
-			if again || err != nil {
+			if m.replayed(d.Sig, msg, k) {
 				return store.SigStale, k[:]
 			}
 			return store.SigValid, k[:]
@@ -264,6 +392,140 @@ func (m *Model) check(d signing.Datagram, channel string, msg store.Message) (st
 		return store.SigUnknown, d.KeyID[:]
 	}
 	return store.SigBad, d.KeyID[:]
+}
+
+// replayed reports whether a valid signature is on a message that took too long to arrive, or already vouched
+// for another. v1 and v2 share the window.
+func (m *Model) replayed(sig [64]byte, msg store.Message, key [32]byte) bool {
+	fresh := sigFresh
+	if _, ok := m.chats.queued[msg.ID]; ok {
+		fresh = sigQueued
+		if last := m.chat.LastRun(); !last.IsZero() {
+			fresh = min(fresh, max(msg.RecvAt.Sub(last), 0)+sigFresh) // so it was sent since the app last had the radio
+		}
+	}
+	if u, ok := m.chats.usedSigs[sig]; ok && u.id != msg.ID || msg.RecvAt.Sub(msg.SentAt).Abs() > fresh {
+		return true
+	}
+	again, err := m.chat.SignedBefore(msg, key[:])
+	if err != nil {
+		m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
+	}
+	return again || err != nil
+}
+
+type sigKeyState struct {
+	binds   []store.SigKey
+	revoked map[[32]byte]bool
+}
+
+func (m *Model) sigKeys() *sigKeyState {
+	if m.chats.sigKeys == nil && m.chat != nil {
+		b, r, err := m.chat.SigKeys()
+		if err != nil {
+			m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
+		}
+		if r == nil {
+			r = map[[32]byte]bool{}
+		}
+		m.chats.sigKeys = &sigKeyState{b, r}
+	}
+	if m.chats.sigKeys == nil {
+		return &sigKeyState{revoked: map[[32]byte]bool{}}
+	}
+	return m.chats.sigKeys
+}
+
+// hasV2 reports whether a radio has lately vouched for a signing key that isn't revoked. A binding signed more
+// than bindLive ago stops counting, so someone who goes back to v1 isn't flagged for good, however often an old
+// binding is replayed.
+func (m *Model) hasV2(radioKey [32]byte) bool {
+	ks := m.sigKeys()
+	for _, k := range ks.binds {
+		if k.Radio == radioKey && !ks.revoked[k.Key] && m.now.Sub(time.Unix(int64(k.TS), 0)) < bindLive {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Model) knownSigKey(key [32]byte) bool {
+	for _, k := range m.sigKeys().binds {
+		if k.Key == key {
+			return true
+		}
+	}
+	for _, p := range m.pins() {
+		if p.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// checkV2 tries each radio the named key is bound to. The key recorded is the signing key, so pinning pins that.
+func (m *Model) checkV2(d signing.DatagramV2, channel string, msg store.Message) (store.Sig, []byte) {
+	tried := false
+	ks := m.sigKeys()
+	for _, k := range ks.binds {
+		if !d.Matches(k.Key) {
+			continue
+		}
+		tried = true
+		if !d.Verify(k.Key, k.Radio, channel, msg.Text) {
+			continue
+		}
+		if ks.revoked[k.Key] {
+			return store.SigRevoked, k.Key[:]
+		}
+		if m.replayed(d.Sig, msg, k.Key) {
+			return store.SigStale, k.Key[:]
+		}
+		if !k.Proven {
+			if err := m.chat.ProveSigKey(k.Key, k.Radio); err != nil {
+				m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
+			}
+			m.chats.sigKeys = nil
+		}
+		return store.SigValid, k.Key[:]
+	}
+	if !tried {
+		return store.SigUnknown, d.KeyID[:]
+	}
+	return store.SigBad, d.KeyID[:]
+}
+
+// onKeyData takes a binding or a revocation. A binding counts only if it verifies against a radio we know; a
+// revocation only for a key bound or pinned, so throwaway keys revoking themselves can't fill the store.
+func (m *Model) onKeyData(data []byte) bool {
+	ahead := func(ts uint32) bool { return time.Unix(int64(ts), 0).Sub(m.now) > keySkew }
+	if b, ok := signing.ParseBinding(data); ok {
+		if ahead(b.TS) {
+			return true
+		}
+		for _, r := range m.knownKeys() {
+			if b.Verify(r) {
+				if err := m.chat.BindSigKey(store.SigKey{Key: b.Key, Radio: r, TS: b.TS}, m.now); err != nil {
+					m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
+				}
+				m.chats.sigKeys = nil
+				return true
+			}
+		}
+		return true // from a radio not heard yet: its next advert lets a later copy count
+	}
+	if r, ok := signing.ParseRevocation(data); ok {
+		if ahead(r.TS) || m.sigKeys().revoked[r.Key] || !m.knownSigKey(r.Key) {
+			return true
+		}
+		if err := m.chat.RevokeSigKey(r.Key, r.TS); err != nil {
+			m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
+		}
+		m.chats.sigKeys = nil
+		m.addLog(m.now, fmt.Sprintf("SIGNING KEY REVOKED  key %s: its holder says it's no longer to be trusted", radio.KeyHex(r.Key[:4])), radio.ToneWarn)
+		return true
+	}
+	return false
 }
 
 func (m *Model) channelName(idx int) (string, bool) {
@@ -281,9 +543,17 @@ func (m *Model) onChannelData(e radio.ChannelData) {
 	if e.Type != signing.DataType || m.chat == nil {
 		return
 	}
-	d, ok := signing.Parse(e.Data)
-	if !ok {
+	if m.onKeyData(e.Data) {
 		return
+	}
+	d, ok := signing.Parse(e.Data)
+	v2 := false
+	if !ok {
+		var d2 signing.DatagramV2
+		if d2, ok = signing.ParseV2(e.Data); !ok {
+			return
+		}
+		d, v2 = signing.Datagram(d2), true
 	}
 	live := m.chats.sigs[:0]
 	for _, p := range m.chats.sigs {
@@ -294,7 +564,7 @@ func (m *Model) onChannelData(e radio.ChannelData) {
 	if len(live) >= sigHeld {
 		live = append(live[:0], live[len(live)-sigHeld+1:]...)
 	}
-	m.chats.sigs = append(live, pendingSig{idx: e.Idx, d: d, at: m.now})
+	m.chats.sigs = append(live, pendingSig{idx: e.Idx, d: d, v2: v2, at: m.now})
 	for sig, u := range m.chats.usedSigs {
 		if m.now.Sub(u.at) > sigHold+sigFresh {
 			delete(m.chats.usedSigs, sig)
@@ -304,7 +574,7 @@ func (m *Model) onChannelData(e radio.ChannelData) {
 }
 
 func sigRank(s store.Sig) int {
-	return slices.Index([]store.Sig{store.Unsigned, store.SigBad, store.SigUnknown, store.SigStale, store.SigValid}, s)
+	return slices.Index([]store.Sig{store.Unsigned, store.SigBad, store.SigUnknown, store.SigStale, store.SigRevoked, store.SigRadioOnly, store.SigValid}, s)
 }
 
 // applySig checks a signature against the channel's messages sent at its timestamp, recording the outcome
@@ -326,7 +596,7 @@ func (m *Model) applySig(p *pendingSig) {
 		if msg.Sig == store.SigStale {
 			continue // a replay stays one, even once its signature's been forgotten
 		}
-		s, k := m.check(p.d, name, msg)
+		s, k := m.check(p.d, p.v2, name, msg)
 		failed := s == store.SigBad || s == store.SigUnknown
 		if failed && (p.on != 0 || msg.Sig != store.Unsigned) || sigRank(s) <= sigRank(msg.Sig) || sigRank(s) <= sigRank(sig) {
 			continue
@@ -353,6 +623,10 @@ func (m *Model) applySig(p *pendingSig) {
 		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s has a signature that doesn't match it", best.Sender, name), radio.ToneFail)
 	case sig == store.SigStale:
 		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s is an old one sent again", best.Sender, name), radio.ToneFail)
+	case sig == store.SigRadioOnly:
+		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s was signed by their radio alone, not their signing key", best.Sender, name), radio.ToneFail)
+	case sig == store.SigRevoked:
+		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s was signed with a revoked key", best.Sender, name), radio.ToneFail)
 	case sig == store.SigValid && m.pinnedOther(best.Sender, key):
 		m.addLog(m.now, fmt.Sprintf("SIGNATURE  a message as %s in %s was signed by a different key from theirs", best.Sender, name), radio.ToneFail)
 	}
@@ -575,6 +849,10 @@ func (j judge) verdict(msg store.Message) (string, theme.RGB, bool) {
 		return "signed by an unknown key", th.Yellow, false
 	case store.SigStale:
 		return "⚠ old signature", th.Red, true
+	case store.SigRadioOnly:
+		return "⚠ radio-only signature", th.Red, true
+	case store.SigRevoked:
+		return "⚠ revoked key", th.Red, true
 	}
 	if pinned && msg.Convo.IsChannel() && msg.RecvAt.After(p.At) && j.now.Sub(msg.RecvAt) > sigWait {
 		return "⚠ unsigned · " + msg.Sender + " usually signs", th.Red, true
