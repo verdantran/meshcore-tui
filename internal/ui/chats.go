@@ -63,6 +63,7 @@ type chatsModel struct {
 	signFlip bool                 // ctrl+s: sign, or don't, against the channel's setting, for this message
 	pins     map[string]store.Pin // keys names are trusted to sign with; nil until read
 	pinsRev  int
+	order    []string // the demo's channel order, kept for the session (channelOrder)
 	names    nameIndex
 
 	signedMsgs map[string]store.Message // the message each signature heard was for, by channel and timestamp
@@ -145,7 +146,7 @@ func (m *Model) rebuildChats(reload bool) {
 	if keep != c.draft {
 		c.draft = "" // moved away from a conversation that was never written in
 	}
-	infos, err := m.chat.Conversations(c.draft)
+	infos, err := m.conversations(c.draft)
 	if err != nil {
 		m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
 		return
@@ -567,6 +568,10 @@ func (m *Model) chatsKey(s string) (tea.Cmd, bool) {
 		m.addLog(m.now, "RETRY  nothing here failed to send", radio.ToneInfo)
 	case "S":
 		m.toggleChannelSigning()
+	case "shift+up", "K":
+		m.moveChannel(-1)
+	case "shift+down", "J":
+		m.moveChannel(1)
 	case "m":
 		m.toggleMute()
 	case "pgup", "ctrl+u":
@@ -1196,7 +1201,7 @@ func (m *Model) messageMeta(msg store.Message) string {
 func (m *Model) openDraft(cv store.Convo) {
 	c := &m.chats
 	c.draft = cv
-	if infos, err := m.chat.Conversations(cv); err == nil {
+	if infos, err := m.conversations(cv); err == nil {
 		c.infos = infos
 		for i, info := range infos {
 			if info.Convo == cv {

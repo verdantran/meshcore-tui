@@ -26,6 +26,7 @@ dm_retries = 3             # attempts at a direct message before it's marked fai
 flood_fallback = true      # make the last attempt by flood, forgetting the stored route
 sign_channel_ids = []      # channels whose messages you send are signed; set with S on Chats (see signing.md)
 signing_key_file = ""      # a version 2 signing key file; signed messages ask for its passphrase (see signing.md)
+channel_order = []         # the order channels are listed in on Chats; set with shift+↑↓ (or K J)
 keep_days = 0              # delete messages received more than this many days ago; 0 keeps every message
 
 [notifications]
