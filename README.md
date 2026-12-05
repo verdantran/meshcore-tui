@@ -20,7 +20,7 @@ All screenshots and the recording here come from `--demo`, a built-in practice m
 
 ![A game of chess with Dan beside your conversation](docs/screenshots/chess.png)
 
-**2 Contacts.** Everyone your radio knows, with sorting, filtering, and details for each radio: its identity key, map location, saved route, and how it was last heard. From here you can start a chat, test a route step by step, search for a fresh route, choose repeaters by hand, trust a signing key, share a contact as a QR code or link, or import one.
+**2 Contacts.** Everyone your radio knows, with sorting, filtering, and details for each radio: its identity key, map location, saved route, and how it was last heard. From here you can start a chat, test a route step by step, search for a fresh route, choose repeaters by hand, trust a signing key, share a contact as a QR code or link, or import one. After a trip, `H` narrows the list to contacts not heard lately, `*` marks every one shown (favourites aside), and `x` removes the marked ones together.
 
 ![Contacts](docs/screenshots/contacts.png)
 

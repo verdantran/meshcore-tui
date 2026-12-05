@@ -279,6 +279,7 @@ func (m *Model) Init() tea.Cmd {
 
 func (m *Model) dial(t Target) tea.Cmd {
 	m.closeRadio()
+	m.contacts.forgetMarks() // they're of this radio's contacts, and another may have the same ones
 	m.target = t
 	if m.adm.local {
 		m.adm.local, m.adm.opened = false, false
@@ -385,7 +386,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, m.flushNotes())
 	case noteSummaryMsg:
 		cmds = append(cmds, m.summariseNotes())
-	case contactsSyncedMsg, advertPathMsg, traceStartedMsg, traceTimeoutMsg, exportedMsg, autoAddMsg, opDoneMsg:
+	case contactsSyncedMsg, advertPathMsg, traceStartedMsg, traceTimeoutMsg, exportedMsg, autoAddMsg, opDoneMsg, bulkRemovedMsg:
 		cmd, _ := m.contactsMsg(msg)
 		cmds = append(cmds, cmd)
 	case jobSentMsg, jobTimeoutMsg, cmdSentMsg, cmdTimeoutMsg, cmdLateMsg, autoStatusMsg, fleetPollMsg, keysCheckedMsg, watchTickMsg:
@@ -1025,7 +1026,9 @@ func (m *Model) screenKeys() []string {
 			key("t", "test the route step by step, showing signal quality at each hop"),
 			key("d", "search for a fresh route to them"), key("p", "choose repeaters for the route by hand"), key("r", "clear the saved route so messages broadcast to find a new one"),
 			key("f", "mark or unmark as favourite"), key("K", "trust their signing key so signed channel messages show as verified"), key("e", "share as a QR code and meshcore:// link (y copies it)"),
-			key("x", "remove from the radio"),
+			key("x", "remove from the radio; with contacts marked, remove all the marked ones, after asking"),
+			key("space *", "mark a contact · mark every one shown, favourites aside; again unmarks them; esc clears the marks"),
+			key("H", "show only contacts not heard in a day, a week, 30 or 90 days, or all again"),
 			key("l", "set a map location by hand if they don't share one (leave blank to clear)"),
 			key("M", "show their route on the map (newest trace, saved route, or how they were heard)"),
 			key("I", "import a contact from a meshcore:// link"), key("a", "see radios heard nearby that aren't saved yet"), key("A", "choose which new radios are added automatically"),

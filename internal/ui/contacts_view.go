@@ -34,6 +34,10 @@ func (m *Model) renderContacts(w, rows int) []string {
 		return m.autoLines()
 	case pruneOverlay:
 		return m.pruneLines()
+	case removeManyOverlay:
+		return m.removeManyLines()
+	case removingOverlay:
+		return m.removingLines(w)
 	}
 	if c.heardView {
 		return m.heardLines(w, rows)
@@ -52,6 +56,12 @@ func (m *Model) contactsTitle() string {
 	c := &m.contacts
 	n := len(m.contactRows())
 	title := fmt.Sprintf("CONTACTS %d · type %s · sort %s", n, typeFilters[c.typeFilter].name, sortNames[c.sortBy])
+	if f := heardFilters[c.heardFilter].name; f != "" {
+		title += " · " + f
+	}
+	if n := len(m.marked()); n > 0 {
+		title += fmt.Sprintf(" · %d MARKED", n)
+	}
 	if len(c.heard) > 0 {
 		title += fmt.Sprintf(" · %d HEARD", len(c.heard))
 	}
@@ -68,8 +78,8 @@ func (m *Model) contactTable(w, rows int) []string {
 		out = append(out, th.Paint(th.Yellow, true, "/ ")+filterText(th, c.filter, c.filtering, w-16)+th.Paint(th.Dim, false, "  · esc clear"))
 	}
 	nameW := min(max(w/4, 14), 26)
-	routeW := max(w-nameW-48, 10)
-	head := fmt.Sprintf("   %-*s %-9s %-9s %-*s %-4s %s", nameW, "NAME", "TYPE", "HEARD", routeW, "ROUTE", "LOC", "KEY")
+	routeW := max(w-nameW-49, 10)
+	head := fmt.Sprintf("    %-*s %-9s %-9s %-*s %-4s %s", nameW, "NAME", "TYPE", "HEARD", routeW, "ROUTE", "LOC", "KEY")
 	out = append(out, th.Paint(th.Muted, true, head))
 	list := m.contactRows()
 	if len(list) == 0 {
@@ -79,9 +89,12 @@ func (m *Model) contactTable(w, rows int) []string {
 	start := min(max(c.sel-room/2, 0), max(len(list)-room, 0))
 	for i := start; i < len(list) && len(out) < rows; i++ {
 		ct := list[i]
-		star := " "
+		star, mark := " ", " "
 		if ct.Flags&radio.FlagFavourite != 0 {
 			star = "★"
+		}
+		if c.marks[ct.Key] {
+			mark = "●"
 		}
 		loc := "—"
 		if ct.Lat != 0 || ct.Lon != 0 {
@@ -95,11 +108,11 @@ func (m *Model) contactTable(w, rows int) []string {
 			heard = "never"
 		}
 		if i == c.sel {
-			line := fmt.Sprintf("%s %s %-9s %-9s %s %-4s %s", star, col(ct.Name, nameW), ct.Type, heard, col(routeText(ct), routeW), loc, m.keyHash(ct.Key))
+			line := fmt.Sprintf("%s%s %s %-9s %-9s %s %-4s %s", star, mark, col(ct.Name, nameW), ct.Type, heard, col(routeText(ct), routeW), loc, m.keyHash(ct.Key))
 			out = append(out, th.Paint(th.Magenta, true, "▌")+m.raised(fit(line, w-1)))
 			continue
 		}
-		out = append(out, m.arriving(" "+th.Paint(th.Yellow, true, star)+" "+
+		out = append(out, m.arriving(" "+th.Paint(th.Yellow, true, star)+th.Paint(th.Magenta, true, mark)+" "+
 			th.Paint(th.Text, false, col(ct.Name, nameW))+" "+
 			th.Paint(typeColour(th, ct.Type), false, fmt.Sprintf("%-9s", ct.Type))+" "+
 			th.Paint(th.Dim, false, fmt.Sprintf("%-9s", heard))+" "+
@@ -166,7 +179,7 @@ func (m *Model) contactDetail(w int) []string {
 	}
 	out = append(out, label("trusted key")+sig)
 	out = append(out, "")
-	keys := "enter/m message · t test route · d find route · p set route · r reset route · M route on map · l set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add · P clean up · F filter type · o sort · / search"
+	keys := "enter/m message · t test route · d find route · p set route · r reset route · M route on map · l set location · K trust key · f favourite · e share · x remove · space mark · * mark all shown · I import · a nearby · A auto-add · P clean up · F filter type · H not heard lately · o sort · / search"
 	for _, l := range strings.Split(renderWidth.Wrap(keys, w, "·"), "\n") {
 		out = append(out, th.Fg(th.Dim, false).Render(l))
 	}

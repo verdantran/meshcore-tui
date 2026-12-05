@@ -2,10 +2,10 @@
  MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS 3 · type all · sort last heard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃    NAME                     TYPE      HEARD     ROUTE                    LOC  KEY                ┃
+┃     NAME                     TYPE      HEARD     ROUTE                   LOC  KEY                ┃
 ┃                                                                                                  ┃
-┃ ▌  Alice                    Chat      never     direct A3·1E             —    3A                 ┃
-┃    Dundry                   Repeater  never     broadcast                —    A3                 ┃
+┃ ▌   Alice                    Chat      never     direct A3·1E            —    3A                 ┃
+┃     Dundry                   Repeater  never     broadcast               —    A3                 ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▌Alice  chat                                                                                     ┃
 ┃ key         3AAA010000000000000000000000000000000000000000000000000000000000                     ┃
@@ -16,8 +16,8 @@
 ┃ trusted key not trusted · press K to trust this key for Alice (verifies their channel messages)  ┃
 ┃                                                                                                  ┃
 ┃ enter/m message · t test route · d find route · p set route · r reset route · M route on map · l ┃
-┃ set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add ┃
-┃ P clean up · F filter type · o sort · / search                                                   ┃
+┃ set location · K trust key · f favourite · e share · x remove · space mark · * mark all shown ·  ┃
+┃ I import · a nearby · A auto-add · P clean up · F filter type · H not heard lately · o sort · /  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -29,15 +29,15 @@
  [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
  1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
-styles b5e0071ab4aeb843
+styles f0b979d2a923c0e4
 == 120ms ==
  MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS 3 · type all · sort last heard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃    NAME                     TYPE      HEARD     ROUTE                    LOC  KEY                ┃
-┃                Zed                      Chat      1h ago    broadcast                —    B0     ┃
-┃ ▌  Alice                    Chat      never     direct A3·1E             —    3A                 ┃
-┃    Dundry                   Repeater  never     broadcast                —    A3                 ┃
+┃     NAME                     TYPE      HEARD     ROUTE                   LOC  KEY                ┃
+┃                 Zed                      Chat      1h ago    broadcast               —    B0     ┃
+┃ ▌   Alice                    Chat      never     direct A3·1E            —    3A                 ┃
+┃     Dundry                   Repeater  never     broadcast               —    A3                 ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▌Alice  chat                                                                                     ┃
 ┃ key         3AAA010000000000000000000000000000000000000000000000000000000000                     ┃
@@ -48,8 +48,8 @@ styles b5e0071ab4aeb843
 ┃ trusted key not trusted · press K to trust this key for Alice (verifies their channel messages)  ┃
 ┃                                                                                                  ┃
 ┃ enter/m message · t test route · d find route · p set route · r reset route · M route on map · l ┃
-┃ set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add ┃
-┃ P clean up · F filter type · o sort · / search                                                   ┃
+┃ set location · K trust key · f favourite · e share · x remove · space mark · * mark all shown ·  ┃
+┃ I import · a nearby · A auto-add · P clean up · F filter type · H not heard lately · o sort · /  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -61,15 +61,15 @@ styles b5e0071ab4aeb843
  [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
  1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
-styles 339769c94a33675b
+styles 689838af136027c0
 == 300ms ==
  MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS 3 · type all · sort last heard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃    NAME                     TYPE      HEARD     ROUTE                    LOC  KEY                ┃
-┃    Zed                      Chat      1h ago    broadcast                —    B0                 ┃
-┃ ▌  Alice                    Chat      never     direct A3·1E             —    3A                 ┃
-┃    Dundry                   Repeater  never     broadcast                —    A3                 ┃
+┃     NAME                     TYPE      HEARD     ROUTE                   LOC  KEY                ┃
+┃     Zed                      Chat      1h ago    broadcast               —    B0                 ┃
+┃ ▌   Alice                    Chat      never     direct A3·1E            —    3A                 ┃
+┃     Dundry                   Repeater  never     broadcast               —    A3                 ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▌Alice  chat                                                                                     ┃
 ┃ key         3AAA010000000000000000000000000000000000000000000000000000000000                     ┃
@@ -80,8 +80,8 @@ styles 339769c94a33675b
 ┃ trusted key not trusted · press K to trust this key for Alice (verifies their channel messages)  ┃
 ┃                                                                                                  ┃
 ┃ enter/m message · t test route · d find route · p set route · r reset route · M route on map · l ┃
-┃ set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add ┃
-┃ P clean up · F filter type · o sort · / search                                                   ┃
+┃ set location · K trust key · f favourite · e share · x remove · space mark · * mark all shown ·  ┃
+┃ I import · a nearby · A auto-add · P clean up · F filter type · H not heard lately · o sort · /  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -93,15 +93,15 @@ styles 339769c94a33675b
  [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
  1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
-styles 2113db29c74bdfa7
+styles 4f3f8810bb2557dc
 == 600ms ==
  MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS 3 · type all · sort last heard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃    NAME                     TYPE      HEARD     ROUTE                    LOC  KEY                ┃
-┃    Zed                      Chat      1h ago    broadcast                —    B0                 ┃
-┃ ▌  Alice                    Chat      never     direct A3·1E             —    3A                 ┃
-┃    Dundry                   Repeater  never     broadcast                —    A3                 ┃
+┃     NAME                     TYPE      HEARD     ROUTE                   LOC  KEY                ┃
+┃     Zed                      Chat      1h ago    broadcast               —    B0                 ┃
+┃ ▌   Alice                    Chat      never     direct A3·1E            —    3A                 ┃
+┃     Dundry                   Repeater  never     broadcast               —    A3                 ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▌Alice  chat                                                                                     ┃
 ┃ key         3AAA010000000000000000000000000000000000000000000000000000000000                     ┃
@@ -112,8 +112,8 @@ styles 2113db29c74bdfa7
 ┃ trusted key not trusted · press K to trust this key for Alice (verifies their channel messages)  ┃
 ┃                                                                                                  ┃
 ┃ enter/m message · t test route · d find route · p set route · r reset route · M route on map · l ┃
-┃ set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add ┃
-┃ P clean up · F filter type · o sort · / search                                                   ┃
+┃ set location · K trust key · f favourite · e share · x remove · space mark · * mark all shown ·  ┃
+┃ I import · a nearby · A auto-add · P clean up · F filter type · H not heard lately · o sort · /  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -125,4 +125,4 @@ styles 2113db29c74bdfa7
  [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
  1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
-styles af6e72cf3f3ae162
+styles edb40594c3ba03cc
