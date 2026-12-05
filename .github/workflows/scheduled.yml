@@ -1,0 +1,66 @@
+name: Scheduled
+
+# Checks that can go stale without a commit: a vulnerability published against a dependency, or new MeshCore firmware
+# the console tables don't know. Each opens an issue for what it finds, unless one with that title is open already.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Known vulnerabilities
+        env:
+          TITLE: govulncheck reports known vulnerabilities
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          status=0
+          report=$(go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./... 2>&1) || status=$?
+          echo "$report"
+          [ "$status" -ne 0 ] || exit 0
+          # 3 means vulnerabilities were found; anything else is the check itself failing.
+          [ "$status" -eq 3 ] || exit "$status"
+          echo "::warning::$TITLE"
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json title --jq '.[] | select(.title == env.TITLE) | .title')
+          [ -z "$open" ] || exit 0
+          body=$(printf 'From %s:\n\n```\n%s\n```\n' "$RUN" "$(printf '%s' "$report" | head -c 60000)")
+          gh issue create --title "$TITLE" --body "$body"
+
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Console tables match the newest firmware
+        run: |
+          status=0
+          report=$(sh scripts/firmware.sh) || status=$?
+          [ "$status" -ne 0 ] || exit 0
+          [ "$status" -eq 1 ] || exit "$status"
+          TITLE=$(printf '%s\n' "$report" | head -1)
+          export TITLE
+          printf '%s\n' "$report" | tail -n +2
+          echo "::warning::$TITLE"
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json title --jq '.[] | select(.title == env.TITLE) | .title')
+          [ -z "$open" ] || exit 0
+          gh issue create --title "$TITLE" --body "$(printf '%s\n' "$report" | tail -n +2)"
