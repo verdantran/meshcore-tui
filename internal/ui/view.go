@@ -38,6 +38,7 @@ func (m *Model) View() tea.View {
 	}
 	if m.phase == phaseMain {
 		m.overlayInfo(lines)
+		m.overlayFilters(lines)
 		m.overlayToasts(lines)
 		m.overlayFinder(lines)
 		for i, l := range lines {

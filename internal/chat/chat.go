@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/verdantran/meshcore-tui/internal/filter"
 	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/store"
 	"github.com/verdantran/meshcore-tui/internal/untrusted"
@@ -82,6 +83,8 @@ type Service struct {
 	byPrefix map[[6]byte]int
 
 	sums map[store.Convo]*summary // every conversation with messages, kept in step with each write; nil until read
+
+	filters *filter.Set
 
 	App string // what a JSON export says made it, such as "meshcore-tui v1.0.0"
 
@@ -517,6 +520,19 @@ func (s *Service) ChessMessages(c store.Convo) ([]store.Message, error) {
 	return s.store.ChessMessages(s.device, c)
 }
 
+// SetFilters changes the rules that hide or dim channel messages.
+func (s *Service) SetFilters(f *filter.Set) {
+	s.filters, s.sums = f, nil
+}
+
+// Filtered is what the filters do to a message: only channel messages others sent are filtered.
+func (s *Service) Filtered(m store.Message) filter.Action {
+	if m.Out || !m.Convo.IsChannel() || s.filters.Empty() {
+		return filter.None
+	}
+	return s.filters.Check(s.Title(m.Convo), untrusted.Name(m.Sender), m.Text)
+}
+
 func (s *Service) MarkRead(c store.Convo) error {
 	if err := s.store.MarkRead(s.device, c); err != nil {
 		s.sums = nil
@@ -551,7 +567,7 @@ func (s *Service) added(m store.Message, err error) {
 		s.sums[m.Convo] = x
 	}
 	x.last = stored(m)
-	if !m.Out {
+	if !m.Out && s.Filtered(x.last) == filter.None {
 		x.unread++
 		x.mention = x.mention || m.Convo.IsChannel() && s.Mentions(x.last.Text)
 	}
@@ -589,7 +605,20 @@ func (s *Service) loadSums() error {
 	sums := make(map[store.Convo]*summary, len(list))
 	for _, sm := range list {
 		x := &summary{last: sm.Last, unread: sm.Unread}
-		if sm.Unread > 0 && sm.Convo.IsChannel() {
+		switch {
+		case sm.Unread > 0 && sm.Convo.IsChannel() && !s.filters.Empty():
+			unread, err := s.store.Unread(s.device, sm.Convo)
+			if err != nil {
+				return err
+			}
+			x.unread = 0
+			for _, m := range unread {
+				if s.Filtered(m) == filter.None {
+					x.unread++
+					x.mention = x.mention || s.Mentions(m.Text)
+				}
+			}
+		case sm.Unread > 0 && sm.Convo.IsChannel():
 			texts, err := s.store.UnreadMentioning(s.device, sm.Convo)
 			if err != nil {
 				return err

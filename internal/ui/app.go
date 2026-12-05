@@ -246,6 +246,7 @@ func New(opt Options) *Model {
 		}
 	}
 	m.chats = newChats()
+	m.applyFilters()
 	m.contacts = newContacts()
 	m.inspector = newInspector()
 	m.mapv = newMapModel()
@@ -1061,6 +1062,8 @@ func (m *Model) screenKeys() []string {
 			key("m", "mute or unmute notifications for this conversation (:mute 8h mutes temporarily)"),
 			key("n", "add or join a channel (#public, private with secret, or shared link; + add a channel does the same)"),
 			key("J", "on a selected message that mentions a #channel you haven't joined, join it"),
+			key("h H", "on a selected channel message, start a spam filter hiding its sender (h) or messages like it (H)"),
+			key("F", "spam filters: list, add, edit, switch off or remove them, and show the messages they hide"),
 			key("e x", "share or leave the open channel (:channel rename renames a private one)"),
 			key("c", "play chess with the person in this direct chat (each move is sent as a message)"), ""}
 	}
