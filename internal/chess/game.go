@@ -265,10 +265,26 @@ func (g *Game) replay(cands []candidate, sync Msg, offers, accepts []Offer) {
 		}
 	}
 	// Match draw offers and accepts against played moves in chronological order so an offer declined
-	// by playing a move cannot be accepted later.
+	// by playing a move cannot be accepted later, and a sync clears any offers/accepts sent before it.
+	var liveOffers, liveAccepts []Offer
+	for _, o := range offers {
+		if !g.synced || !o.At.Before(g.syncedAt) {
+			liveOffers = append(liveOffers, o)
+		}
+	}
+	for _, a := range accepts {
+		if !g.synced || !a.At.Before(g.syncedAt) {
+			liveAccepts = append(liveAccepts, a)
+		}
+	}
+	moveTimes := make([]time.Time, len(g.Played))
+	for i, p := range g.Played {
+		moveTimes[i] = p.Entry.At
+	}
+	slices.SortFunc(moveTimes, time.Time.Compare)
 	var open *Offer
 	oi, ai, mi := 0, 0, 0
-	for oi < len(offers) || ai < len(accepts) || mi < len(g.Played) {
+	for oi < len(liveOffers) || ai < len(liveAccepts) || mi < len(moveTimes) {
 		var nextKind int // 1 offer, 2 accept, 3 move
 		var nextAt time.Time
 		pick := func(kind int, at time.Time) {
@@ -276,22 +292,22 @@ func (g *Game) replay(cands []candidate, sync Msg, offers, accepts []Offer) {
 				nextKind, nextAt = kind, at
 			}
 		}
-		if mi < len(g.Played) {
-			pick(3, g.Played[mi].Entry.At)
+		if mi < len(moveTimes) {
+			pick(3, moveTimes[mi])
 		}
-		if oi < len(offers) {
-			pick(1, offers[oi].At)
+		if oi < len(liveOffers) {
+			pick(1, liveOffers[oi].At)
 		}
-		if ai < len(accepts) {
-			pick(2, accepts[ai].At)
+		if ai < len(liveAccepts) {
+			pick(2, liveAccepts[ai].At)
 		}
 		switch nextKind {
 		case 1:
-			o := offers[oi]
+			o := liveOffers[oi]
 			open = &o
 			oi++
 		case 2:
-			a := accepts[ai]
+			a := liveAccepts[ai]
 			if open != nil && open.Mine != a.Mine && (g.End == nil || a.At.Before(g.End.At)) {
 				g.End = &End{Why: EndDrawAgreed, At: a.At}
 				open = nil

@@ -14,6 +14,7 @@ import (
 	"github.com/verdantran/meshcore-tui/internal/backup"
 	"github.com/verdantran/meshcore-tui/internal/chat"
 	"github.com/verdantran/meshcore-tui/internal/config"
+	"github.com/verdantran/meshcore-tui/internal/privfile"
 	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
@@ -139,14 +140,11 @@ func (m *Model) openBackup(path string) error {
 			path = filepath.Join(home, rest)
 		}
 	}
-	f, err := os.Open(path)
+	f, err := privfile.OpenRegular(path)
 	if err != nil {
 		return fmt.Errorf("couldn't open %s: %v", untrusted.Line(filepath.Base(path)), err)
 	}
 	defer f.Close()
-	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
-		return fmt.Errorf("%s isn't a regular file", untrusted.Line(filepath.Base(path)))
-	}
 	b, err := backup.Parse(f)
 	if err != nil {
 		return err
@@ -233,9 +231,9 @@ func (m *Model) backupKey(s string) tea.Cmd {
 	case "up", "k":
 		b.pick = max(b.pick-1, 0)
 	case "down", "j":
-		b.pick = min(b.pick+1, len(parts)-1)
+		b.pick = min(b.pick+1, max(len(parts)-1, 0))
 	case "space", "x":
-		if b.pick < len(parts) {
+		if b.pick >= 0 && b.pick < len(parts) {
 			b.chosen[parts[b.pick]] = !b.chosen[parts[b.pick]]
 		}
 	case "a":

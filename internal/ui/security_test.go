@@ -275,4 +275,8 @@ func TestPasteCannotTriggerModalHotkeysOrConfirm(t *testing.T) {
 	if len(h.m.opt.Config.Messages.Filters) != 1 || h.m.asking != nil {
 		t.Fatalf("paste in filter panel executed hotkeys: rules=%d asking=%v", len(h.m.opt.Config.Messages.Filters), h.m.asking)
 	}
+
+	// Short terminal + F12 debug pane must not panic View().
+	h.m.w, h.m.h, h.m.debug = 40, 10, true
+	_ = h.m.View()
 }

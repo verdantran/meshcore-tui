@@ -286,10 +286,10 @@ func (m *Model) bodyHeight() int { return max(m.h-2-footerRows, 3) }
 
 // mainHeight is what's left of the body for the screens once the frames pane takes its share.
 func (m *Model) mainHeight(h int) int {
-	if m.debug {
-		return h - max(h*2/5, 6)
+	if m.debug && h >= 10 {
+		return max(h-max(h*2/5, 6), 3)
 	}
-	return h
+	return max(h, 3)
 }
 
 func (m *Model) renderMain() []string {
@@ -441,12 +441,12 @@ func (m *Model) body(w, h int) []string {
 	th := m.th
 	mainH := m.mainHeight(h)
 	var debug []string
-	if m.debug {
+	if m.debug && h-mainH >= 3 {
 		debug = m.panel("RAW RADIO LOG", m.frameLines(h-mainH-2, w-4), w, h-mainH, th.Cyan, false)
 	}
 
 	if m.help {
-		lines, room := m.helpLines(), mainH-2
+		lines, room := m.helpLines(), max(mainH-2, 1)
 		title := "HELP"
 		if m.opt.Version != "" {
 			title += " · meshcore-tui " + m.opt.Version

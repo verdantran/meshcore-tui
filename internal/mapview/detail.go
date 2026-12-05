@@ -32,6 +32,7 @@ const (
 	maxTile           = 32 << 20  // a tile unzipped; the largest seen is under 1 MB
 	maxDetail         = 128 << 20 // the saved detail unzipped, for MaxTiles of the busiest tiles
 	maxDetailFeatures = 500_000   // aggregate decoded feature cap across a Fetch
+	maxDetailPoints   = 2_000_000 // aggregate decoded vertex cap across a Fetch
 	maxResponse       = 8 << 20
 	fetchTimeout      = 30 * time.Second
 )
@@ -289,7 +290,7 @@ func (f Fetcher) Fetch(ctx context.Context, d *Detail, tiles []Tile, progress fu
 				return
 			}
 			total += fresh
-			if out.features() < maxDetailFeatures {
+			if out.features() < maxDetailFeatures && out.points() < maxDetailPoints {
 				out.addTile(t, layers)
 			}
 			out.Tiles = append(out.Tiles, t)
@@ -323,6 +324,22 @@ func (d *Detail) features() int {
 	n := len(d.Sea) + len(d.Islands) + len(d.Places)
 	for _, ls := range d.Lines {
 		n += len(ls)
+	}
+	return n
+}
+
+func (d *Detail) points() int {
+	n := len(d.Places)
+	for _, r := range d.Sea {
+		n += len(r)
+	}
+	for _, r := range d.Islands {
+		n += len(r)
+	}
+	for _, ls := range d.Lines {
+		for _, r := range ls {
+			n += len(r)
+		}
 	}
 	return n
 }

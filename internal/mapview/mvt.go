@@ -119,10 +119,16 @@ func decodeTile(data []byte) ([]mvtLayer, error) {
 	}
 	p := pbuf{b: data}
 	var layers []mvtLayer
+	featuresLeft := maxTileFeatures
+	pointsLeft := maxTilePoints
 	for len(p.b) > 0 && p.err == nil {
 		key := p.varint()
 		if key>>3 == 3 && key&7 == 2 {
-			l, err := decodeLayer(p.bytes())
+			if len(layers) >= maxTileLayers {
+				p.bytes()
+				continue
+			}
+			l, err := decodeLayerBudget(p.bytes(), &featuresLeft, &pointsLeft)
 			if err != nil {
 				return nil, err
 			}
@@ -134,13 +140,9 @@ func decodeTile(data []byte) ([]mvtLayer, error) {
 	return layers, p.err
 }
 
-type rawFeature struct {
-	typ  featureType
-	tags []uint32
-	geom []uint32
-}
-
 const (
+	maxTileLayers   = 64
+	maxLayerTable   = 32_768
 	maxTileFeatures = 50_000
 	maxTilePoints   = 200_000
 	maxFeatureTags  = 32
@@ -155,6 +157,11 @@ func wantLayer(name string) bool {
 }
 
 func decodeLayer(b []byte) (mvtLayer, error) {
+	f, pt := maxTileFeatures, maxTilePoints
+	return decodeLayerBudget(b, &f, &pt)
+}
+
+func decodeLayerBudget(b []byte, featuresLeft, pointsLeft *int) (mvtLayer, error) {
 	p := pbuf{b: b}
 	l := mvtLayer{Extent: 4096}
 	var keys []string
@@ -167,13 +174,19 @@ func decodeLayer(b []byte) (mvtLayer, error) {
 			l.Name = string(p.bytes())
 		case key == 2<<3|2:
 			fb := p.bytes()
-			if len(rawBytes) < maxTileFeatures {
+			if len(rawBytes) < *featuresLeft {
 				rawBytes = append(rawBytes, fb)
 			}
 		case key == 3<<3|2:
-			keys = append(keys, string(p.bytes()))
+			kb := p.bytes()
+			if len(keys) < maxLayerTable {
+				keys = append(keys, string(kb))
+			}
 		case key == 4<<3|2:
-			values = append(values, decodeValue(p.bytes(), &p.err))
+			vb := p.bytes()
+			if len(values) < maxLayerTable {
+				values = append(values, decodeValue(vb, &p.err))
+			}
 		case key == 5<<3:
 			ext := p.varint()
 			if ext == 0 {
@@ -190,8 +203,11 @@ func decodeLayer(b []byte) (mvtLayer, error) {
 	if !wantLayer(l.Name) {
 		return l, nil
 	}
-	pointsLeft := maxTilePoints
 	for _, fb := range rawBytes {
+		if *featuresLeft <= 0 || *pointsLeft <= 0 {
+			break
+		}
+		*featuresLeft--
 		r := decodeFeature(fb, &p.err)
 		if p.err != nil {
 			return l, p.err
@@ -202,13 +218,16 @@ func decodeLayer(b []byte) (mvtLayer, error) {
 				f.Props[keys[r.tags[i]]] = values[r.tags[i+1]]
 			}
 		}
-		f.Parts, f.Outer = geometryLimit(r.geom, r.typ, &pointsLeft)
+		f.Parts, f.Outer = geometryLimit(r.geom, r.typ, pointsLeft)
 		l.Features = append(l.Features, f)
-		if pointsLeft <= 0 {
-			break
-		}
 	}
 	return l, nil
+}
+
+type rawFeature struct {
+	typ  featureType
+	tags []uint32
+	geom []uint32
 }
 
 func decodeFeature(b []byte, err *error) rawFeature {

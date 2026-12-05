@@ -57,8 +57,9 @@ type chatsModel struct {
 
 	heard []heardMessage // message packets heard lately, for giving messages their paths
 
-	sigs     []pendingSig         // signatures waiting for their message
-	sigKeys  *sigKeyState         // v2 bindings and revocations; nil until first wanted
+	sigs       []pendingSig         // signatures waiting for their message
+	sigKeys    *sigKeyState         // v2 bindings and revocations; nil until first wanted
+	sigKeysRev int                  // bumped whenever sigKeys changes, so nameIndex rebuilds
 	unlock   *unlocking           // asking for the signing key's passphrase before a signed send
 	bindSent map[int]time.Time    // when our binding last went out on each channel
 	signFlip bool                 // ctrl+s: sign, or don't, against the channel's setting, for this message
@@ -840,7 +841,7 @@ func (m *Model) renderChats(inner, rows int) []string {
 		right = m.convoPane(paneW, rows)
 	}
 	sep := th.Fg(th.Line, false).Render(" │ ")
-	out := make([]string, rows)
+	out := make([]string, max(rows, 0))
 	for i := range out {
 		l, r := "", ""
 		if i < len(left) {

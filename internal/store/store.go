@@ -153,6 +153,7 @@ CREATE TABLE IF NOT EXISTS sig_bindings (
 	key BLOB NOT NULL, radio BLOB NOT NULL, ts INTEGER NOT NULL, seen INTEGER NOT NULL, proven INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (key, radio));
 CREATE TABLE IF NOT EXISTS sig_revoked (key BLOB PRIMARY KEY, ts INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sig_v2_radios (radio BLOB PRIMARY KEY, ts INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS node_status_at ON node_status (node, at);
 `
 
@@ -436,6 +437,16 @@ func (s *Store) SetSig(id int64, sig Sig, key []byte) error {
 	return err
 }
 
+// SetSigAt records a message's signature and aligns its sent_at timestamp (for outgoing signed messages,
+// matching the whole-second radio timestamp so SignedBefore catches self-replays across restarts).
+func (s *Store) SetSigAt(id int64, sig Sig, key []byte, sentAt time.Time) error {
+	if sentAt.IsZero() {
+		return s.SetSig(id, sig, key)
+	}
+	_, err := s.db.Exec(`UPDATE messages SET sig = ?, sig_key = ?, sent_at = ? WHERE id = ?`, int(sig), key, sentAt.UnixMilli(), id)
+	return err
+}
+
 // AwaitingSig lists a channel conversation's received messages sent at a time that have no valid signature
 // yet, for pairing with a signature that's arrived: the two carry the same timestamp.
 func (s *Store) AwaitingSig(device string, c Convo, sentAt time.Time) ([]Message, error) {
@@ -494,7 +505,7 @@ const (
 
 // SigKeys are the signing keys radios have vouched for, and the keys revoked.
 func (s *Store) SigKeys() ([]SigKey, map[[32]byte]bool, error) {
-	rows, err := s.db.Query(`SELECT key, radio, ts, seen, proven FROM sig_bindings`)
+	rows, err := s.db.Query(`SELECT key, radio, ts, seen, proven FROM sig_bindings ORDER BY proven DESC, seen DESC, rowid DESC`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -534,6 +545,28 @@ func (s *Store) SigKeys() ([]SigKey, map[[32]byte]bool, error) {
 	return out, revoked, rrows.Err()
 }
 
+// V2Radios returns the latest proven v2 binding timestamp for each radio, so cycling throwaway keys
+// cannot erase a radio's v2 downgrade protection within bindLive.
+func (s *Store) V2Radios() (map[[32]byte]uint32, error) {
+	rows, err := s.db.Query(`SELECT radio, ts FROM sig_v2_radios`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[[32]byte]uint32{}
+	for rows.Next() {
+		var r []byte
+		var ts uint32
+		if err := rows.Scan(&r, &ts); err != nil {
+			return nil, err
+		}
+		if len(r) == 32 {
+			out[[32]byte(r)] = ts
+		}
+	}
+	return out, rows.Err()
+}
+
 // BindSigKey records a radio vouching for a signing key, heard at a time.
 const bindsPerRadio = 8
 
@@ -543,6 +576,13 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 		return err
 	}
 	defer tx.Rollback()
+	var revoked int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM sig_revoked WHERE key = ?`, k.Key[:]).Scan(&revoked); err != nil {
+		return err
+	}
+	if revoked > 0 {
+		return tx.Commit() // never bind or refresh an already-revoked key
+	}
 	for _, q := range []struct {
 		sql  string
 		args []any
@@ -554,20 +594,20 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 			ORDER BY proven DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{k.Key[:], bindsPerKey}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE radio = ? AND proven = 0
-			AND key NOT IN (SELECT key FROM pins)
-			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
+			ORDER BY (key NOT IN (SELECT key FROM sig_revoked)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{k.Radio[:], bindsPerRadio}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE radio = ? AND proven = 1
-			AND key NOT IN (SELECT key FROM pins)
-			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
+			ORDER BY (key NOT IN (SELECT key FROM sig_revoked)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{k.Radio[:], bindsPerRadio}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 0
-			AND key NOT IN (SELECT key FROM pins)
-			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
+			ORDER BY (key NOT IN (SELECT key FROM sig_revoked)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{bindsMax / 2}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 1
-			AND key NOT IN (SELECT key FROM pins)
-			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
+			ORDER BY (key NOT IN (SELECT key FROM sig_revoked)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{bindsMax / 2}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {
@@ -577,10 +617,27 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 	return tx.Commit()
 }
 
-// ProveSigKey marks a binding proven: its key has signed a message naming its radio.
+// ProveSigKey marks a binding proven: its key has signed a message naming its radio, and records a
+// watermark so the radio cannot later erase its v2 history by cycling throwaway keys.
 func (s *Store) ProveSigKey(key, radio [32]byte) error {
-	_, err := s.db.Exec(`UPDATE sig_bindings SET proven = 1 WHERE key = ? AND radio = ?`, key[:], radio[:])
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE sig_bindings SET proven = 1 WHERE key = ? AND radio = ?`, key[:], radio[:]); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO sig_v2_radios (radio, ts)
+		SELECT radio, ts FROM sig_bindings WHERE key = ? AND radio = ?
+		ON CONFLICT (radio) DO UPDATE SET ts = max(ts, excluded.ts)`, key[:], radio[:]); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM sig_v2_radios WHERE rowid IN (SELECT rowid FROM sig_v2_radios
+		WHERE radio NOT IN (SELECT key FROM pins) ORDER BY ts DESC, rowid DESC LIMIT -1 OFFSET ?)`, bindsMax); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // RevokeSigKey marks a signing key revoked. Past revokedMax, the oldest revocations of keys no longer bound

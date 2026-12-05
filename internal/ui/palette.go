@@ -161,7 +161,7 @@ func (m *Model) paletteKey(s string) {
 // paletteSecret reports whether a command-bar line carries a secret that shouldn't sit in history.
 func paletteSecret(line string) bool {
 	f := strings.Fields(strings.ToLower(line))
-	if len(f) >= 3 && f[0] == "channel" && f[1] == "add" {
+	if len(f) >= 3 && f[0] == "channel" && (f[1] == "add" || f[1] == "new") {
 		if len(f) >= 4 || strings.HasPrefix(f[2], "meshcore://") {
 			return true
 		}

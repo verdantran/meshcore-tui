@@ -146,7 +146,8 @@ type Model struct {
 	trust         radioTrust // whether the radio has proved it's the one saved, which saved passwords need
 	trustGen      int        // bumped on dial, reconnect, and each checkRadio so stale replies are dropped
 	trustWhy      string     // why it isn't verified, when it isn't
-	renewKey      bool       // the radio's key is expected to change: a factory reset, a new key, or :radio trust
+	renewKey      bool       // the radio's key is expected to change: a factory reset, an import, or a restore
+	renewFor      *[32]byte  // the specific radio key the user approved via :radio trust
 }
 
 // question is something that waits for y before it's done: anything that deletes data or changes another node.
@@ -283,7 +284,7 @@ func (m *Model) dial(t Target) tea.Cmd {
 	m.closeRadio()
 	m.contacts.forgetMarks() // they're of this radio's contacts, and another may have the same ones
 	m.trustGen++
-	m.renewKey = false
+	m.renewKey, m.renewFor = false, nil
 	m.target = t
 	if m.adm.local {
 		m.adm.local, m.adm.opened = false, false
@@ -313,6 +314,10 @@ func (m *Model) claimed(t Target) radio.Radio {
 }
 
 func (m *Model) closeRadio() {
+	if m.cancel != nil {
+		m.cancel()
+		m.cancel = nil
+	}
 	if m.radio != nil {
 		m.radio.Close()
 	}
@@ -578,6 +583,7 @@ func (m *Model) apply(e radio.Event) tea.Cmd {
 	case radio.Restored:
 		m.linked = linkUp
 		m.trustGen++
+		m.renewFor = nil
 		m.trust = trustChecking // whatever answered may not be the same radio; it proves itself again on Ready
 		m.addLog(now, "RECONNECTED", radio.ToneOK)
 		m.device.loaded, m.device.err = false, nil // a reboot or reset may have changed everything

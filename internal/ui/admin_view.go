@@ -76,7 +76,7 @@ func (m *Model) renderAdmin(w, rows int) []string {
 	default:
 		body = m.paneLines(ct, sess, w, rows-3)
 	}
-	room := rows - len(out) - 1
+	room := max(rows-len(out)-1, 0)
 	if len(body) > room {
 		body = body[:room]
 	}
@@ -511,7 +511,10 @@ func sparkRune(v, lo, hi float64) rune {
 func (m *Model) settingsLines(sess *admin.Session, w, rows int) []string {
 	th, a := m.th, &m.adm
 	settings := m.settingRows(sess)
-	a.setSel = min(a.setSel, len(settings)-1)
+	if len(settings) == 0 {
+		return []string{th.Fg(th.Dim, false).Render("This node doesn't support any editable settings.")}
+	}
+	a.setSel = min(max(a.setSel, 0), len(settings)-1)
 	type row struct {
 		group string
 		i     int
@@ -799,7 +802,7 @@ func (m *Model) consoleLines(sess *admin.Session, w, rows int) []string {
 			lines = append(lines, m.consoleRow(ll, w))
 		}
 	}
-	room := rows - 4
+	room := max(rows-4, 0)
 	if len(lines) > room {
 		lines = lines[len(lines)-room:]
 	}

@@ -46,6 +46,9 @@ func (m *Model) renderContacts(w, rows int) []string {
 	table := m.contactTable(w, max(rows-len(detail)-1, 3))
 	out := append(table, m.th.Fg(m.th.Line, false).Render(strings.Repeat("─", w)))
 	out = append(out, detail...)
+	if rows <= 0 {
+		return nil
+	}
 	if len(out) > rows {
 		out = out[:rows] // a very short terminal: the table keeps at least three rows, the detail gives way
 	}
@@ -260,7 +263,7 @@ func (m *Model) shareLines(w, rows int) []string {
 	}
 	code := qrLines(c.link)
 	linkRows := strings.Split(renderWidth.Hardwrap(c.link, w, false), "\n")
-	if len(code)+len(linkRows)+3 > rows || len(code) > 0 && visibleWidth(code[0]) > w {
+	if len(code) == 0 || len(code)+len(linkRows)+3 > rows || visibleWidth(code[0]) > w {
 		out = append(out, th.Fg(th.Yellow, false).Render("The terminal is too small for the QR code; make it bigger, or press y to copy the link."), "")
 	} else {
 		pad := strings.Repeat(" ", max((w-visibleWidth(code[0]))/2, 0))

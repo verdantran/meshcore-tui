@@ -236,7 +236,7 @@ func (s *Service) Login(c radio.Contact, password string, now time.Time) *Job {
 func (s *Service) Logout(key [32]byte) {
 	if sess, ok := s.sessions[key]; ok {
 		sess.State, sess.Admin, sess.Level = LoggedOut, false, 0
-		sess.queue, sess.inflight, sess.held, sess.owed = nil, nil, 0, 0
+		sess.queue, sess.inflight, sess.held, sess.owed, sess.owedSecret = nil, nil, 0, 0, 0
 	}
 }
 

@@ -44,12 +44,12 @@ func (m *Model) checkRadio() tea.Cmd {
 	gen := m.trustGen
 	m.trust = trustChecking
 	if m.ready.Console {
-		m.trust, m.renewKey = trustVerified, false // a repeater on its own console logs in locally; no passwords go to it
+		m.trust, m.renewKey, m.renewFor = trustVerified, false, nil // a repeater on its own console logs in locally; no passwords go to it
 		return nil
 	}
 	signer, ok := m.radio.(radio.Signer)
 	if !ok || m.canSign() != nil {
-		m.renewKey = false
+		m.renewKey, m.renewFor = false, nil
 		m.radioUnproven("it can't sign")
 		return nil
 	}
@@ -72,8 +72,8 @@ func (m *Model) radioChecked(msg radioCheckedMsg) {
 	dev, saved := m.savedDevice()
 	other, relayed := m.keySavedElsewhere(key)
 	usbName, sameUSB := m.keyTrustedOnUSB(key)
-	renew := m.renewKey
-	m.renewKey = false
+	renew := m.renewKey || (m.renewFor != nil && *m.renewFor == msg.key)
+	m.renewKey, m.renewFor = false, nil
 	switch {
 	case proved && relayed:
 		m.radioChanged("its key belongs to " + other + ", saved at another Bluetooth address; something may be passing your radio's answers on")
@@ -224,10 +224,12 @@ func (m *Model) identityRow() devRow {
 	}
 	return devRow{id: "identity", group: "Security", label: "This radio", value: m.trustText(), kind: rowAction, hint: hint,
 		press: func(m *Model) tea.Cmd {
-			full := radio.KeyHex(m.ready.Self.PubKey[:])
+			k := m.ready.Self.PubKey
+			full := radio.KeyHex(k[:])
 			if m.trust == trustNew || m.trust == trustChanged {
 				m.ask("Trust this radio (key "+full[:8]+") so saved repeater passwords can be sent automatically?", "trust", func() tea.Cmd {
-					m.renewKey = true
+					approved := k
+					m.renewFor = &approved
 					return m.checkRadio()
 				})
 				return nil
@@ -252,7 +254,8 @@ func radioCommand() command {
 			}
 			switch m.trust {
 			case trustNew, trustChanged:
-				m.renewKey = true
+				approved := m.ready.Self.PubKey
+				m.renewFor = &approved
 				m.queued = m.checkRadio()
 				return nil
 			case trustUnproven:

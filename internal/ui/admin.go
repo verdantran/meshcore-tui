@@ -736,7 +736,10 @@ func (m *Model) refreshPane(ct radio.Contact, sess *admin.Session) tea.Cmd {
 	case paneSettings:
 		if sess.Admin {
 			rows := m.settingRows(sess)
-			return m.sendCommand(m.admin.ReadSettings(ct.Key, rows[min(m.adm.setSel, len(rows)-1)].Group, now))
+			if len(rows) == 0 {
+				return nil
+			}
+			return m.sendCommand(m.admin.ReadSettings(ct.Key, rows[min(max(m.adm.setSel, 0), len(rows)-1)].Group, now))
 		}
 	case paneNeighbours:
 		return m.startJob(m.admin.RequestNeighbours(ct, now))
@@ -809,7 +812,13 @@ func (m *Model) settingsKey(s string, ct radio.Contact, sess *admin.Session) (te
 		return nil, false
 	}
 	rows := m.settingRows(sess)
-	a.setSel = min(a.setSel, len(rows)-1)
+	if len(rows) == 0 {
+		if s == "U" {
+			return m.sendCommand(m.admin.ReadSettings(ct.Key, "", m.now)), true
+		}
+		return nil, false
+	}
+	a.setSel = min(max(a.setSel, 0), len(rows)-1)
 	st := rows[a.setSel]
 	switch s {
 	case "up", "k":

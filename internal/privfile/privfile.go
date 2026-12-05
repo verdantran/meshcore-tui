@@ -47,6 +47,24 @@ func WriteWith(path string, write func(io.Writer) error) error {
 	return err
 }
 
+// OpenRegular opens a user-chosen regular file without blocking on FIFOs or device nodes.
+func OpenRegular(path string) (*os.File, error) {
+	f, err := openNonBlock(path)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		f.Close()
+		return nil, fmt.Errorf("%s isn't a regular file", path)
+	}
+	return f, nil
+}
+
 // Open opens a private regular file in a folder no one else can change, without following symlinks or
 // blocking on FIFOs, and tightens its permissions to 0600 if needed.
 func Open(path string) (*os.File, error) {

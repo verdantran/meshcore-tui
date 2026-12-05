@@ -255,13 +255,18 @@ func TestAdversarialChessMessages(t *testing.T) {
 	if g.Ply != 0 || len(g.Played) != 0 {
 		t.Errorf("opponent played our turn: ply=%d played=%d", g.Ply, len(g.Played))
 	}
-	// An expired draw offer (declined by a subsequent move) cannot be accepted later.
+	// An expired draw offer (declined by a subsequent move) cannot be accepted later — even after a sync.
 	l.play(t, true, "e4")
 	l.add(true, "♟abc draw?")
 	l.play(t, false, "e5") // declines the draw offer
 	l.add(false, "♟abc draw ok")
 	if g := Latest(l.entries); g.End != nil {
 		t.Errorf("expired draw offer was accepted after intervening move: %+v", g.End)
+	}
+	l.add(false, "♟abc sync rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2")
+	l.add(false, "♟abc draw ok")
+	if g := Latest(l.entries); g.End != nil {
+		t.Errorf("sync resurrected a previously declined draw offer: %+v", g.End)
 	}
 	// Huge fullmove numbers in FEN do not overflow plyOf and preserve Black's parity.
 	if p := plyOf("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 4611686018427387905"); p != 0 {

@@ -20,8 +20,10 @@ type USB struct {
 	open         func() (io.ReadWriteCloser, error)
 	events       chan radio.Event
 
-	mu    sync.Mutex
-	inner radio.Radio
+	mu     sync.Mutex
+	inner  radio.Radio
+	cancel context.CancelFunc
+	closed bool
 }
 
 func NewUSB(port string) *USB {
@@ -56,16 +58,38 @@ func (u *USB) Describe() string {
 	return u.port
 }
 
+func (u *USB) isClosed() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.closed
+}
+
 func (u *USB) Close() error {
-	if r := u.cur(); r != nil {
+	u.mu.Lock()
+	cancel := u.cancel
+	r := u.inner
+	if cancel != nil || r != nil {
+		u.closed = true
+	}
+	u.cancel, u.inner = nil, nil
+	u.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if r != nil {
 		return r.Close()
 	}
 	return nil
 }
 
 func (u *USB) Start(ctx context.Context) {
+	ctx, cancel := context.WithCancel(ctx)
 	comp := u.newCompanion()
-	u.set(comp)
+	u.mu.Lock()
+	u.closed = false
+	u.inner = comp
+	u.cancel = cancel
+	u.mu.Unlock()
 	comp.Start(ctx)
 	go u.watch(ctx, comp)
 }
@@ -90,12 +114,22 @@ func (u *USB) watch(ctx context.Context, comp radio.Radio) {
 		}
 		if f, ok := e.(radio.Fatal); ok {
 			comp.Close()
+			if u.isClosed() || ctx.Err() != nil {
+				return
+			}
 			if rep := u.probe(ctx); rep != nil {
+				u.mu.Lock()
+				if u.closed {
+					u.mu.Unlock()
+					rep.Close()
+					return
+				}
+				u.inner = rep
+				u.mu.Unlock()
 				if !u.send(ctx, radio.BootStep{Key: "hello", Label: "HELLO", Detail: "no companion here; found a repeater console", State: radio.StepOK}) {
 					rep.Close()
 					return
 				}
-				u.set(rep)
 				rep.Start(ctx)
 				u.forward(ctx, rep)
 				return

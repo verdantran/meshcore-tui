@@ -153,6 +153,11 @@ func (r *Repeater) Start(ctx context.Context) {
 				return
 			}
 			r.mu.Lock()
+			if r.closed {
+				r.mu.Unlock()
+				rw.Close()
+				return
+			}
 			r.con = NewConsole(rw)
 			r.mu.Unlock()
 			step("port", "PORT", r.port+" · 115200 baud", radio.StepOK)
