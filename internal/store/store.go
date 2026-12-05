@@ -426,8 +426,9 @@ type SigKey struct {
 	Proven     bool      // a signature by the key, naming this radio, has verified
 }
 
-// Most bindings kept per key, and in all. Past either, the oldest unproven ones go: a proven binding can't
-// be pushed out by someone binding copies of the key to radios of their own.
+// Most bindings kept per key, where unproven ones go first so copies of a key can't push out a proven binding;
+// and in all, half for proven and half for unproven, so neither kind can crowd out the other. Past a limit,
+// the least lately heard go.
 const (
 	bindsPerKey = 8
 	bindsMax    = 4096
@@ -490,12 +491,15 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 		{`INSERT INTO sig_bindings (key, radio, ts, seen) VALUES (?, ?, ?, ?)
 			ON CONFLICT (key, radio) DO UPDATE SET ts = max(ts, excluded.ts), seen = excluded.seen`,
 			[]any{k.Key[:], k.Radio[:], k.TS, at.UnixMilli()}},
-		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE key = ? AND proven = 0
-			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_bindings WHERE key = ? AND proven = 1)))`,
-			[]any{k.Key[:], bindsPerKey, k.Key[:]}},
+		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE key = ?
+			ORDER BY proven DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			[]any{k.Key[:], bindsPerKey}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 0
-			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_bindings WHERE proven = 1)))`,
-			[]any{bindsMax}},
+			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			[]any{bindsMax / 2}},
+		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 1
+			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			[]any{bindsMax / 2}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {
 			return err

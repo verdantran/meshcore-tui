@@ -500,6 +500,27 @@ func TestSigKeyLimits(t *testing.T) {
 	if len(binds) > bindsPerKey || !proven {
 		t.Fatalf("%d bindings, proven kept = %v", len(binds), proven)
 	}
+	for i := range bindsMax + 50 {
+		k := [32]byte{5, byte(i), byte(i >> 8)}
+		if err := s.BindSigKey(SigKey{Key: k, Radio: real, TS: 1}, at.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.ProveSigKey(k, real); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fresh := [32]byte{6}
+	if err := s.BindSigKey(SigKey{Key: fresh, Radio: real, TS: 1}, at.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	binds, _, _ = s.SigKeys()
+	kept := false
+	for _, b := range binds {
+		kept = kept || b.Key == fresh
+	}
+	if len(binds) > bindsMax || !kept {
+		t.Fatalf("%d bindings, a new one kept beside a full table of proven ones = %v", len(binds), kept)
+	}
 	for i := range revokedMax + 50 {
 		if err := s.RevokeSigKey([32]byte{4, byte(i), byte(i >> 8)}, 1); err != nil {
 			t.Fatal(err)

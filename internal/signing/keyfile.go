@@ -57,7 +57,7 @@ const (
 )
 
 func (k *KDF) inRange() bool {
-	return k.M >= kdfMinM && k.M <= kdfMaxM && k.T >= 1 && k.T <= kdfMaxT && k.P >= 1 && k.P <= kdfMaxP && k.M >= 8*uint32(k.P)
+	return k.M >= kdfMinM && k.M <= kdfMaxM && k.T >= 1 && k.T <= kdfMaxT && k.P >= 1 && k.P <= kdfMaxP
 }
 
 // ErrWrongSecret is a passphrase or recovery code that doesn't open the key file.

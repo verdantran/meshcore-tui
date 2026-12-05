@@ -248,9 +248,14 @@ func TestSignedV2Attacks(t *testing.T) {
 	if !h.m.hasV2(zedRadio.pub) {
 		t.Fatal("zed's radio should have a live binding")
 	}
+	old := now()
 	h.clk.t = h.clk.t.Add(bindLive + time.Hour)
 	h.m.now = h.clk.t
 	if h.m.hasV2(zedRadio.pub) {
 		t.Error("a binding unheard for a month still marks v1 signatures radio-only")
+	}
+	h.datagram(idx, zedKey.binding(zedRadio, old))
+	if h.m.hasV2(zedRadio.pub) {
+		t.Error("replaying a month-old binding brought it back")
 	}
 }

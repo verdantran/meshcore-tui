@@ -38,7 +38,7 @@ const (
 	senderMax  = 24                  // cells a sender's name may take in a message's header
 	bindEvery  = 24 * time.Hour      // how often our binding goes out again on a channel we sign on
 	bindRetry  = 2 * time.Minute     // and how soon after one that didn't go
-	bindLive   = 30 * 24 * time.Hour // a radio's binding unheard this long no longer marks its v1 signatures radio-only
+	bindLive   = 30 * 24 * time.Hour // a radio's binding signed longer ago than this no longer marks its v1 signatures radio-only
 	keySkew    = time.Hour           // a binding or revocation dated further ahead than this is refused
 )
 
@@ -436,12 +436,13 @@ func (m *Model) sigKeys() *sigKeyState {
 	return m.chats.sigKeys
 }
 
-// hasV2 reports whether a radio has lately vouched for a signing key that isn't revoked. A binding unheard for
-// bindLive stops counting, so someone who goes back to v1 isn't flagged for good.
+// hasV2 reports whether a radio has lately vouched for a signing key that isn't revoked. A binding signed more
+// than bindLive ago stops counting, so someone who goes back to v1 isn't flagged for good, however often an old
+// binding is replayed.
 func (m *Model) hasV2(radioKey [32]byte) bool {
 	ks := m.sigKeys()
 	for _, k := range ks.binds {
-		if k.Radio == radioKey && !ks.revoked[k.Key] && m.now.Sub(k.Seen) < bindLive {
+		if k.Radio == radioKey && !ks.revoked[k.Key] && m.now.Sub(time.Unix(int64(k.TS), 0)) < bindLive {
 			return true
 		}
 	}
