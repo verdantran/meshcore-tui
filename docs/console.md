@@ -38,18 +38,18 @@ These are the commands of MeshCore firmware v1.19.0, read from its source. Some 
 | `get freq` |  | The frequency in MHz. |
 | `get` / `set tx` | `<dBm>` | *check local regulations*. Transmit power in dBm, up to what the board allows. |
 | `get` / `set radio.rxgain` | `on\|off` | The LoRa chip's boosted receive gain; some chips say it's unsupported. |
-| `get` / `set radio.fem.rxgain` | `on\|off` | The front-end module's receive amplifier: on hears weaker signals, off can help next to strong transmitters. |
-| `get` / `set af` | `<0–9>` | *check local regulations*. The airtime factor. |
+| `get` / `set radio.fem.rxgain` | `on\|off` | External receive signal booster: on hears weaker signals, off can help right next to strong transmitters. |
+| `get` / `set af` | `<0–9>` | *check local regulations*. Quiet pause after sending, as a multiple of how long a packet took on air (airtime factor). |
 | `get` / `set dutycycle` | `<1–100>` | *check local regulations*. The share of time it may transmit, as a percentage; some regions set a legal limit. |
 | `get` / `set cad` | `on\|off` | *check local regulations*. Listen before transmitting (channel activity detection). |
-| `get` / `set int.thresh` | `<n>` | The interference threshold. |
-| `get` / `set agc.reset.interval` | `<n>` | How often the receiver's gain control resets; the radio rounds it. |
+| `get` / `set int.thresh` | `<n>` | Background noise level above which the radio treats the airwaves as busy (interference threshold). |
+| `get` / `set agc.reset.interval` | `<n>` | How often automatic receive gain resets (in seconds; the radio rounds it). |
 
 #### Timing
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set rxdelay` | `<0–20>` | The receive delay base. |
+| `get` / `set rxdelay` | `<0–20>` | Extra delay before relaying weaker broadcast packets (0 turns it off). |
 | `get` / `set txdelay` | `<0–2>` | The delay factor before passing on flood packets. |
 | `get` / `set direct.txdelay` | `<0–2>` | The delay factor before passing on direct packets. |
 
@@ -57,8 +57,8 @@ These are the commands of MeshCore firmware v1.19.0, read from its source. Some 
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set path.hash.mode` | `0\|1\|2` | The path hash size: 0, 1 or 2 for 1, 2 or 3 bytes. |
-| `get` / `set multi.acks` | `<n>` | How many extra acks it sends, so fewer messages look undelivered. |
+| `get` / `set path.hash.mode` | `0\|1\|2` | Hop ID size in routes: 0, 1 or 2 for 1, 2 or 3 bytes. |
+| `get` / `set multi.acks` | `<n>` | How many extra delivery receipts to send so fewer messages look undelivered. |
 
 #### This radio
 
@@ -135,8 +135,8 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 | `clock` |  | The node's clock. |
 | `clock sync` |  | Sets the node's clock from the time this message was sent. |
 | `time` | `<epoch seconds>` | Sets the node's clock; it only moves forwards. |
-| `advert` |  | Sends an advert across the mesh now. |
-| `advert.zerohop` |  | Sends an advert to direct neighbours only. |
+| `advert` |  | Announces this node across the whole mesh now. |
+| `advert.zerohop` |  | Announces this node to direct neighbours only. |
 | `reboot` |  | Restarts the node; it's off the mesh until it's back. |
 | `clkreboot` |  | Resets the node's clock, then restarts it. |
 | `poweroff` |  | Switches the node off; someone has to switch it back on. |
@@ -203,7 +203,7 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 |---|---|---|
 | `clear stats` |  | Resets the counters. |
 | `stats-core` |  | *USB only*. Uptime, battery and queue. |
-| `stats-radio` |  | *USB only*. Noise floor, signal and airtime. |
+| `stats-radio` |  | *USB only*. Background noise, signal and airtime. |
 | `stats-packets` |  | *USB only*. Packets sent and received. |
 
 #### GPS and sensors
@@ -233,13 +233,13 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set name` | `<text>` | Name: The name other nodes see in adverts. |
-| `get` / `set lat` | `<-90–90>` | Latitude: Shared in adverts. Use 0 to keep the location private. |
-| `get` / `set lon` | `<-180–180>` | Longitude |
-| `get` / `set advert.loc` | `prefs\|share\|none` | Location in adverts: prefs shares the latitude and longitude set here, share the GPS position, none neither. |
-| `get` / `set owner.info` | `<text>` | Owner info: Who runs this node. A \| starts a new line. |
-| `get role` |  | Role |
-| `get public.key` |  | Public key |
+| `get` / `set name` | `<text>` | Name: The name other radios see in announcements. |
+| `get` / `set lat` | `<-90–90>` | Latitude: Shared in announcements. Use 0 to keep the location private. |
+| `get` / `set lon` | `<-180–180>` | Longitude: Shared in announcements. Use 0 to keep the location private. |
+| `get` / `set advert.loc` | `prefs\|share\|none` | Location in announcements: prefs shares the saved latitude and longitude, share sends the live GPS position, none hides location. |
+| `get` / `set owner.info` | `<text>` | Owner info: Contact note for who runs this node. Use \| to start a new line. |
+| `get role` |  | Role: Whether this node runs as a repeater or a room server. |
+| `get public.key` |  | Public key: This node's unique public identity key. |
 
 #### Settings: Radio
 
@@ -248,59 +248,59 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 | `get` / `set radio` | `<freq>,<bw>,<sf>,<cr>` | *check local regulations*. Radio: Frequency MHz, bandwidth kHz, spreading factor, coding rate. A wrong value strands the node off-frequency: try `tempradio` first. |
 | `get` / `set tx` | `<1–22 dBm>` | *check local regulations*. Transmit power: Less power shortens its reach: nodes that hear it now, and your way in to it, may lose it. |
 | `get` / `set radio.rxgain` | `on\|off` | Boosted receive gain: Off, it can't hear weaker signals, and yours may be one of them. |
-| `get` / `set radio.fem.rxgain` | `on\|off` | Front-end receive amplifier: Only on boards with an external front-end module. Off, it can't hear weaker signals, and yours may be one of them. |
-| `get` / `set radio.fem.txgain` | `on\|off` | *check local regulations*. Front-end transmit amplifier: Only on boards with an external front-end module. Off, its reach shrinks, and your way in to it may go. |
+| `get` / `set radio.fem.rxgain` | `on\|off` | Receive signal booster: External receive amplifier (only on boards that have one). Off means it can't hear weaker signals, which may include yours. |
+| `get` / `set radio.fem.txgain` | `on\|off` | *check local regulations*. Transmit signal booster: External transmit amplifier (only on boards that have one). Off shrinks its range, so you may lose contact. |
 
 #### Settings: Routing
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set repeat` | `on\|off` | *repeater*, *check local regulations*. Repeat packets: Off, it stops passing on other nodes' packets, so every link through it breaks. |
-| `get` / `set path.hash.mode` | `0\|1\|2` | Path hash size: 0, 1 or 2 for 1-, 2- or 3-byte hashes in advert paths. Older firmware only reads 1-byte hashes, so a larger size can cut the node off from nodes running it. |
-| `get` / `set loop.detect` | `off\|minimal\|moderate\|strict` | Flood loop detection |
-| `get` / `set txdelay` | `<0–2>` | Flood retransmit delay |
-| `get` / `set direct.txdelay` | `<0–2>` | Direct retransmit delay |
-| `get` / `set rxdelay` | `<0–20>` | Weak-signal receive delay: Experimental. |
-| `get` / `set dutycycle` | `<1–100 %>` | *check local regulations*. Duty cycle limit |
-| `get` / `set af` | `<0–9>` | *check local regulations*. Airtime factor (deprecated): Replaced by the duty cycle limit. |
-| `get` / `set int.thresh` | `<0–255>` | Interference threshold |
-| `get` / `set cad` | `on\|off` | *check local regulations*. Listen before transmitting |
-| `get` / `set agc.reset.interval` | `<0–1020 s>` | AGC reset interval: Multiples of 4 seconds; 0 turns it off. |
-| `get` / `set multi.acks` | `0\|1` | Multiple acks |
+| `get` / `set repeat` | `on\|off` | *repeater*, *check local regulations*. Repeat packets: Off stops this repeater from forwarding traffic, breaking any routes that rely on it. |
+| `get` / `set path.hash.mode` | `0\|1\|2` | Hop ID size: 0, 1 or 2 for 1-, 2- or 3-byte hop IDs. Older firmware only reads 1-byte IDs, so larger sizes can cut off older radios. |
+| `get` / `set loop.detect` | `off\|minimal\|moderate\|strict` | Broadcast loop protection: Stops broadcast packets bouncing in circles between repeaters. |
+| `get` / `set txdelay` | `<0–2>` | Broadcast relay delay: Short pause before forwarding broadcast packets so nearby repeaters don't talk over each other. |
+| `get` / `set direct.txdelay` | `<0–2>` | Direct relay delay: Short pause before forwarding direct-route packets. |
+| `get` / `set rxdelay` | `<0–20>` | Weak-signal receive delay: Experimental: waits briefly before forwarding weaker copies of a broadcast (0 turns it off). |
+| `get` / `set dutycycle` | `<1–100 %>` | *check local regulations*. Airtime limit (duty cycle): Maximum share of time this node may transmit. Some regions enforce a legal limit. |
+| `get` / `set af` | `<0–9>` | *check local regulations*. Airtime factor (deprecated): Replaced by the airtime limit (duty cycle). |
+| `get` / `set int.thresh` | `<0–255>` | Interference threshold: How strong background radio noise must be before the node treats the channel as busy. |
+| `get` / `set cad` | `on\|off` | *check local regulations*. Listen before transmitting: Checks whether the airwaves are clear before sending. |
+| `get` / `set agc.reset.interval` | `<0–1020 s>` | Receiver gain reset interval: Resets automatic receive gain every N seconds (multiples of 4; 0 turns it off). |
+| `get` / `set multi.acks` | `0\|1` | Extra delivery receipts: Set to 1 to send each delivery receipt twice so fewer messages look undelivered. |
 
 #### Settings: Flood
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set flood.max` | `<0–64>` | Maximum flood hops: Too low and it stops passing on floods, which is how nodes find a way to each other. |
-| `get` / `set flood.max.unscoped` | `<0–64>` | Maximum hops without a region |
-| `get` / `set flood.max.advert` | `<0–64>` | Maximum advert hops |
-| `get` / `set flood.advert.interval` | `<3–168 h>` | Flood advert interval |
-| `get` / `set advert.interval` | `<60–240 min>` | Zero-hop advert interval |
+| `get` / `set flood.max` | `<0–64>` | Maximum broadcast hops: Too low and this node stops forwarding broadcasts, preventing radios from finding each other. |
+| `get` / `set flood.max.unscoped` | `<0–64>` | Max hops without a region: Maximum hops for broadcasts that don't specify a region. |
+| `get` / `set flood.max.advert` | `<0–64>` | Maximum announcement hops: How many hops this node will forward radio announcements. |
+| `get` / `set flood.advert.interval` | `<3–168 h>` | Mesh announcement interval: How often (in hours) this node announces itself across the whole mesh. |
+| `get` / `set advert.interval` | `<60–240 min>` | Nearby announcement interval: How often (in minutes) this node announces itself to direct neighbours only. |
 
 #### Settings: Access
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set guest.password` | `<password>` | Guest password |
-| `get` / `set ro.password` | `<password>` | *repeater*. Read-only password: Logs in with full telemetry but no admin. Leave it empty to turn read-only logins off. |
+| `get` / `set guest.password` | `<password>` | Guest password: Password for guest access. Leave blank to let guests sign in without a password. |
+| `get` / `set ro.password` | `<password>` | *repeater*. Read-only password: Lets someone view full status and sensors without admin control. Leave blank to disable. |
 
 #### Settings: Power
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set adc.multiplier` | `<0–10>` | Battery reading multiplier: 0 uses the board's own calibration. |
-| `get pwrmgt.source` |  | Power source |
+| `get` / `set adc.multiplier` | `<0–10>` | Battery reading multiplier: Fine-tunes the battery voltage reading (0 uses the board's default calibration). |
+| `get pwrmgt.source` |  | Power source: How this node is currently powered (for example battery, USB or solar). |
 
 #### Settings: Bridge
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set bridge.enabled` | `on\|off` | Bridge: Only on firmware built with a bridge. |
-| `get` / `set bridge.delay` | `<0–10000 ms>` | Bridge delay |
-| `get` / `set bridge.source` | `rx\|tx` | Bridge source: Which packets go over the bridge: those received, or those sent. |
-| `get` / `set bridge.channel` | `<1–14>` | ESP-NOW channel |
-| `get bridge.type` |  | Bridge type |
+| `get` / `set bridge.enabled` | `on\|off` | Bridge: Links two radios directly via WiFi (ESP-NOW) or cable. Only on firmware built with bridge support. |
+| `get` / `set bridge.delay` | `<0–10000 ms>` | Bridge delay: Pause in milliseconds before forwarding a packet across the bridge. |
+| `get` / `set bridge.source` | `rx\|tx` | Bridge source: Which packets cross the bridge: those received, or those sent. |
+| `get` / `set bridge.channel` | `<1–14>` | ESP-NOW WiFi channel: WiFi channel (1–14) used by a wireless ESP-NOW bridge. |
+| `get bridge.type` |  | Bridge type: Which bridge link this firmware is built with (such as ESP-NOW or serial cable). |
 | `get` / `set bridge.secret` | `<password>` | ESP-NOW secret: Shared by every node on the bridge. |
 | `get` / `set bridge.baud` | `<9600–115200 baud>` | Serial bridge speed: Only on firmware built with a serial (RS232) bridge. |
 
@@ -308,4 +308,4 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 
 | Command | Takes | What it does |
 |---|---|---|
-| `get` / `set allow.read.only` | `on\|off` | Allow read-only guests |
+| `get` / `set allow.read.only` | `on\|off` | Allow read-only guests: Lets guests read room posts without being allowed to post. |

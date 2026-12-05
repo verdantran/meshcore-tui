@@ -43,7 +43,7 @@ func (m *Model) infoKey(s string, msg store.Message) (tea.Cmd, bool) {
 // packetsFor opens Packets filtered to a channel message's packets.
 func (m *Model) packetsFor(msg store.Message) {
 	if !msg.Convo.IsChannel() {
-		m.addLog(m.now, "PACKETS  only channel messages show on Packets: a direct message's packet can't be read", radio.ToneInfo)
+		m.addLog(m.now, "PACKETS  only channel messages appear in Packets — direct messages stay private", radio.ToneInfo)
 		return
 	}
 	in := &m.inspector
@@ -89,21 +89,22 @@ func (m *Model) infoLines(msg store.Message) []string {
 		if len(cs) > 0 {
 			line += dim("  ") + rssi(cs[0].RSSI)
 		}
-		out = append(out, line+dim("  ·  from the last hop, the node nearest you"))
+		out = append(out, line+dim("  ·  from the nearest relay"))
+		out = append(out, dim("SNR = clarity (higher is better) · RSSI = strength"))
 		if len(cs) == 0 {
-			out = append(out, dim("no RSSI: its packet wasn't heard, or it came before signals were kept"))
+			out = append(out, dim("no strength reading: raw packet wasn't captured, or older message"))
 		}
 	case msg.Convo.IsChannel():
 		switch {
 		case len(cs) > 0:
-			out = append(out, dim(fmt.Sprintf("heard coming back from %s", plural(len(cs), "repeat"))))
+			out = append(out, dim(fmt.Sprintf("heard echoed back (%s)", plural(len(cs), "repeat"))))
 		case msg.Repeats > 0:
-			out = append(out, dim(fmt.Sprintf("heard %s, from before signals were kept", plural(msg.Repeats, "repeat"))))
+			out = append(out, dim(fmt.Sprintf("heard %s (saved before signal details were recorded)", plural(msg.Repeats, "repeat"))))
 		default:
 			out = append(out, dim("no repeats heard"))
 		}
 	default:
-		out = append(out, dim("a direct message's delivery has no signal to show: the radio reports none"))
+		out = append(out, dim("signal details aren't available for direct message deliveries"))
 	}
 
 	if len(cs) > 0 && (msg.Out || len(cs) > 1) {
@@ -162,7 +163,7 @@ func (m *Model) overlayInfo(lines []string) {
 	if w < 30 || len(body)+2 > len(lines) {
 		return
 	}
-	box := m.panel("SIGNAL", body, w, len(body)+2, m.th.Magenta, true)
+	box := m.panel("MESSAGE SIGNAL", body, w, len(body)+2, m.th.Magenta, true)
 	x, top := (m.w-w)/2, (len(lines)-len(box))/2
 	for j, b := range box {
 		head, _ := take(lines[top+j], x, "")

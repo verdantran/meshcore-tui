@@ -308,7 +308,7 @@ func TestRepeaterThatNeverAnswers(t *testing.T) {
 	r := NewRepeater("/dev/cu.test", NewConsole(newSilent()), nil)
 	r.Start(context.Background())
 	defer r.Close()
-	if f := next[radio.Fatal](t, r.Events()); !errors.Is(f.Err, ErrNoAnswer) || !strings.Contains(f.Err.Error(), "companion mode") {
+	if f := next[radio.Fatal](t, r.Events()); !errors.Is(f.Err, ErrNoAnswer) || !strings.Contains(f.Err.Error(), "Companion mode") {
 		t.Errorf("fatal = %v", f.Err)
 	}
 }

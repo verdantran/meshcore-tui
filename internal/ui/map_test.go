@@ -51,7 +51,7 @@ func TestMapScreen(t *testing.T) {
 	h := newHarness(t)
 	h.openMap()
 	scr := h.screen()
-	for _, want := range []string{"MAP · 16 NODES PLACED · 0 ROUTES", "◉", "Dundry", "press d to download street detail from OpenFreeMap: 12 map tiles, up to about 2.0 MB", "Natural Earth",
+	for _, want := range []string{"MAP · 16 NODES PLACED · 0 ROUTES", "◉", "Dundry", "press d to download street map from OpenFreeMap: 12 map tiles, up to about 2.0 MB", "Natural Earth",
 		"Adverts and messages" /* in the help below */} {
 		if want == "Adverts and messages" {
 			continue
@@ -150,7 +150,7 @@ func TestMapScreen(t *testing.T) {
 		t.Error("kept where it was moved to")
 	}
 	h.keys("?")
-	if !strings.Contains(h.screen(), "only adverts and messages on open channels travel the map") {
+	if !strings.Contains(h.screen(), "only public announcements and public channel messages appear on the map") {
 		t.Error("help")
 	}
 	h.keys("?")
@@ -309,7 +309,7 @@ func TestMessagePaths(t *testing.T) {
 		t.Fatal("reading from the newest")
 	}
 	h.keys("M")
-	if h.m.mapv.path != nil || !strings.Contains(h.lastLog(), "only that it took 3 hops") {
+	if h.m.mapv.path != nil || !strings.Contains(h.lastLog(), "only reported that it took 3 hops") {
 		t.Errorf("no path known: %s", h.lastLog())
 	}
 	h.key(tea.KeyUp)
@@ -412,7 +412,7 @@ func TestMessagePaths(t *testing.T) {
 	}
 	h.m.closePath()
 	h.m.showMessagePath(store.Message{Out: true, Convo: store.ChannelConvo(0)})
-	if !strings.Contains(h.lastLog(), "flood out from you") {
+	if !strings.Contains(h.lastLog(), "broadcast outward from you") {
 		t.Error("own channel message")
 	}
 }
@@ -476,7 +476,7 @@ func TestPathFromContacts(t *testing.T) {
 
 	// A path with no placed nodes says so rather than drawing nothing.
 	h.m.showPath("nowhere", "far", []mapRoute{{what: "test", from: mapEnd{name: "ghost"}, to: mapEnd{name: "far"}, hops: [][]byte{{0x99}}}})
-	if scr := h.screen(); !strings.Contains(scr, "None of this path's nodes has a location") || !strings.Contains(scr, "99 (no location)") {
+	if scr := h.screen(); !strings.Contains(scr, "None of this path's radios have a location") || !strings.Contains(scr, "99 (no location)") {
 		t.Errorf("unplaced:\n%s", scr)
 	}
 	h.m.showPath("empty", "", nil)
@@ -561,12 +561,12 @@ func TestMapDownload(t *testing.T) {
 	if _, err := os.Stat(h.m.detailPath()); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(h.screen(), "street detail added: 12 tiles") {
+	if !strings.Contains(h.screen(), "street map added: 12 tiles") {
 		t.Errorf("done:\n%s", h.screen())
 	}
 	h.m.mapv.note = ""
 	h.keys("d")
-	if !strings.Contains(h.m.mapv.note, "already covers your mesh") {
+	if !strings.Contains(h.m.mapv.note, "already covers this area") {
 		t.Error(h.m.mapv.note)
 	}
 	h.m.mapv.note = ""
@@ -578,7 +578,7 @@ func TestMapDownload(t *testing.T) {
 
 	// A new node outside the area: the map offers to add just its tiles.
 	h.m.ready.Self.Lat, h.m.ready.Self.Lon = 51.3, -1.9
-	if !strings.Contains(h.screen(), "1 node is outside your street detail · press d to download") {
+	if !strings.Contains(h.screen(), "1 radio is outside your street map · press d to download") {
 		t.Errorf("extend:\n%s", h.screen())
 	}
 	h.m.ready.Self.Lat, h.m.ready.Self.Lon = 51.44, -2.598
@@ -593,7 +593,7 @@ func TestMapDownload(t *testing.T) {
 	h.until("updated", func() bool { return !h.m.mapv.fetching && strings.Contains(h.m.mapv.note, "12 tiles") })
 	h.keys(":")
 	h.typeLine("map remove")
-	if h.m.mapv.detail != nil || !strings.Contains(h.lastLog(), "street detail deleted") {
+	if h.m.mapv.detail != nil || !strings.Contains(h.lastLog(), "street map deleted") {
 		t.Error("removed")
 	}
 	if _, err := os.Stat(h.m.detailPath()); !os.IsNotExist(err) {
@@ -633,7 +633,7 @@ func TestMapDownloadStopsAndFails(t *testing.T) {
 	h.keys("d")
 	h.key(tea.KeyEscape)
 	h.until("stopped", func() bool { return !h.m.mapv.fetching })
-	if !strings.Contains(h.m.mapv.note, "download stopped") || h.m.mapv.noteBad {
+	if !strings.Contains(h.m.mapv.note, "download paused") || h.m.mapv.noteBad {
 		t.Errorf("stopped: %q", h.m.mapv.note)
 	}
 	h.key(tea.KeyEscape) // nothing to stop or unpick: the key falls through
@@ -664,7 +664,7 @@ func TestMapWithNoLocations(t *testing.T) {
 	chat := h.m.chat
 	h.m.chat = nil
 	h.openMap()
-	if !strings.Contains(h.screen(), "No node has a location yet") || h.m.mapv.view.Zoom != mapview.MinZoom {
+	if !strings.Contains(h.screen(), "No radio has a location yet") || h.m.mapv.view.Zoom != mapview.MinZoom {
 		t.Errorf("nothing placed:\n%s", h.screen())
 	}
 	h.keys("d")
@@ -971,7 +971,7 @@ func TestMapShowMenu(t *testing.T) {
 	h.openMap()
 	h.screen()
 	h.keys(" ")
-	if scr := h.screen(); !strings.Contains(scr, "SHOW") || !strings.Contains(scr, "[x] ● companions") {
+	if scr := h.screen(); !strings.Contains(scr, "SHOW") || !strings.Contains(scr, "[x] ● people (chat)") {
 		t.Fatalf("space opens the show menu:\n%s", scr)
 	}
 	h.keys("j ")

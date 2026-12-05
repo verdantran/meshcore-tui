@@ -175,7 +175,7 @@ func TestContactsBrowseTraceAndRoutes(t *testing.T) {
 	h := newHarness(t)
 	h.keys("2")
 	got := h.screen()
-	for _, want := range []string{"CONTACTS 15", "NAME", "ROUTE", "Dundry", "Alice", "Repeater", "advert path"} {
+	for _, want := range []string{"CONTACTS 15", "NAME", "ROUTE", "Dundry", "Alice", "Repeater", "heard via"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("contacts screen missing %q:\n%s", want, got)
 		}
@@ -257,7 +257,7 @@ func TestContactsHeardAutoAddAndPrune(t *testing.T) {
 		t.Fatalf("heard count missing:\n%s", got)
 	}
 	h.keys("a")
-	if got := h.screen(); !strings.Contains(got, "HEARD THIS SESSION") || !strings.Contains(got, "Eve") {
+	if got := h.screen(); !strings.Contains(got, "NEARBY RADIOS HEARD") || !strings.Contains(got, "Eve") {
 		t.Fatalf("heard list:\n%s", got)
 	}
 	h.key(tea.KeyEnter)
@@ -272,11 +272,11 @@ func TestContactsHeardAutoAddAndPrune(t *testing.T) {
 
 	_, cmd = h.m.Update(eventMsg{radio.ContactsFull{}})
 	h.start(cmd)
-	if got := h.screen(); !strings.Contains(got, "TABLE FULL") {
+	if got := h.screen(); !strings.Contains(got, "LIST FULL") {
 		t.Fatalf("full banner missing:\n%s", got)
 	}
 	h.keys("P")
-	if got := h.screen(); !strings.Contains(got, "PRUNE CONTACTS") {
+	if got := h.screen(); !strings.Contains(got, "CLEAN UP CONTACTS") {
 		t.Fatalf("prune overlay:\n%s", got)
 	}
 	h.keys("y")

@@ -1,5 +1,5 @@
 == 0s ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌PACKETS 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃   TIME  TYPE        SNR  ×  SUMMARY                                                              ┃
@@ -7,7 +7,7 @@
 ┃ █                                                                                                ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▸ header                0x11  route FLOO…  0000  11 01 5F 02 00 00 00 00 00 00 00 00 00 00 00 00 ┃
-┃   path length           0x01  1 hops × 1…  0010  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
+┃   path length           0x01  1 hop × 1 …  0010  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   path                  5F                 0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   public key            0200000000000000…  0030  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   timestamp             0                  0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
@@ -25,13 +25,13 @@
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- 2 packets heard · last rx now SNR +0.00  RSSI -90 · 47 contacts · 3 channels · theme neon · motion
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ 2 packets heard · last heard now SNR +0.00  RSSI -90 · 47 contacts · 3 channels · theme neon · moti
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles ff90f7eb100056b1
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 283608903aceb7d7
 == 120ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌PACKETS 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃   TIME  TYPE        SNR  ×  SUMMARY                                                              ┃
@@ -39,7 +39,7 @@ styles ff90f7eb100056b1
 ┃   10:03 ADVERT    +6.50     unnamed █                                                            ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▸ header                0x11  route FLOO…  0000  11 01 5F 02 00 00 00 00 00 00 00 00 00 00 00 00 ┃
-┃   path length           0x01  1 hops × 1…  0010  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
+┃   path length           0x01  1 hop × 1 …  0010  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   path                  5F                 0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   public key            0200000000000000…  0030  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   timestamp             0                  0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
@@ -57,13 +57,13 @@ styles ff90f7eb100056b1
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- 2 packets heard · last rx now SNR +1.40  RSSI -90 · 47 contacts · 3 channels · theme neon · motion
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ 2 packets heard · last heard now SNR +1.40  RSSI -90 · 47 contacts · 3 channels · theme neon · moti
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
                                                                                                   11
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 48ed11e3b8b64021
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 1656d36e2c5fedad
 == 700ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌PACKETS 2 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃   TIME  TYPE        SNR  ×  SUMMARY                                                              ┃
@@ -71,7 +71,7 @@ styles 48ed11e3b8b64021
 ┃   10:03 ADVERT    +6.50     unnamed · unknown type · BAD SIGNATURE                               ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▸ header                0x11  route FLOO…  0000  11 01 5F 02 00 00 00 00 00 00 00 00 00 00 00 00 ┃
-┃   path length           0x01  1 hops × 1…  0010  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
+┃   path length           0x01  1 hop × 1 …  0010  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   path                  5F                 0020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   public key            0200000000000000…  0030  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
 ┃   timestamp             0                  0040  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ┃
@@ -89,8 +89,8 @@ styles 48ed11e3b8b64021
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
- 2 packets heard · last rx now SNR +2.50  RSSI -90 · 47 contacts · 3 channels · theme neon · motion
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ 2 packets heard · last heard now SNR +2.50  RSSI -90 · 47 contacts · 3 channels · theme neon · moti
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
                                                                                           11 01 A3 0
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles abb9a1a5d7140984
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 4ba2ac05905f6e64

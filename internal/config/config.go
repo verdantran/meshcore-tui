@@ -60,6 +60,7 @@ type Config struct {
 		SignIDs       []string `toml:"sign_channel_ids"`        // channels whose messages you send are signed (SIGNING.md), by ChannelID
 		SignChannels  []string `toml:"sign_channels,omitempty"` // the same by name, from before; moved to SignIDs once the radio's channels are known
 		SigningKey    string   `toml:"signing_key_file"`        // a v2 signing key file (SIGNING.md "Version 2")
+		ChannelOrder  []string `toml:"channel_order"`           // the order channels are listed in on Chats, by ChannelID
 	} `toml:"messages"`
 	Notifications struct {
 		Events  []string `toml:"events"` // dm, mention

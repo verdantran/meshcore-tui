@@ -182,7 +182,7 @@ func (m *Model) sendNote(title, body string) tea.Cmd {
 }
 
 func (n *notifier) describe() string {
-	how := map[notify.Method]string{notify.Terminal: "terminal escape", notify.OS: "system notification", notify.BellOnly: "bell only", notify.Off: "nothing (off)"}[n.method]
+	how := map[notify.Method]string{notify.Terminal: "terminal alert", notify.OS: "system notification", notify.BellOnly: "bell only", notify.Off: "off"}[n.method]
 	if n.bell && n.method != notify.Off && n.method != notify.BellOnly {
 		how += " + bell"
 	}
@@ -205,7 +205,7 @@ func notifyCommand() command {
 				return nil
 			}
 			if m.notes.method == notify.Off {
-				return fmt.Errorf("notifications are off; set desktop in [notifications] to turn them on")
+				return fmt.Errorf("notifications are turned off; enable them under [notifications] in your config file")
 			}
 			m.queued = m.sendNote("meshcore-tui · test", "If you can see or hear this, notifications work.")
 			return nil

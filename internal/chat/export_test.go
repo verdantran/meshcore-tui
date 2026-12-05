@@ -65,6 +65,8 @@ func exportWhole(s *Service, w io.Writer, convos []store.Convo, asJSON bool, ver
 			detail = "  (not delivered)"
 		case !m.Out && m.Hops < 0:
 			detail = "  (direct)"
+		case !m.Out && m.Hops == 1:
+			detail = "  (1 hop)"
 		case !m.Out:
 			detail = fmt.Sprintf("  (%d hops)", m.Hops)
 		}

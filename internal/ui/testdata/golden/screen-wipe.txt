@@ -26,19 +26,19 @@
 ░▒▓█
 ░▒▓█
  0 packets heard · 47 contacts · 3 channels · theme neon · motion full
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 52c152b64a9e2c18
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 6f500a6e26f13c44
 == 70ms ==
- Mes*▙*/#$B╱  RX ●  TX ●  Heltec V4 · fw v1.17.1░▒▓█
+ Mes*▙*/#$B╱  RX ●  TX ●  Heltec V4 · 869.618 SF░▒▓█
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━░▒▓█
-┃ [PENDING] The contact table, path editor, traces and sharing arrive in milestone ░▒▓█
+┃ [UNAVAILABLE] Contacts aren't available because the local history database couldn░▒▓█
 ┃                                                                                  ░▒▓█
-┃ SYSTEM LOG                                                                       ░▒▓█
-┃ [10:03:00] ▸ LINK ESTABLISHED  MeshCore-k4 · Heltec V4                           ░▒▓█
-┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for ░▒▓█
+┃ EVENT LOG                                                                        ░▒▓█
+┃ [10:03:00] ▸ CONNECTED  MeshCore-k4 · Heltec V4                                  ░▒▓█
+┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending░▒▓█
 ┃                                                                                  ░▒▓█
 ┃                                                                                  ░▒▓█
 ┃                                                                                  ░▒▓█
@@ -58,19 +58,19 @@ styles 52c152b64a9e2c18
 ┃                                                                                  ░▒▓█
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━░▒▓█
  0 packets heard · 47 contacts · 3 channels · theme neon · motion full
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 5f4feed324489817
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 304f4723152a7745
 == 140ms ==
- MeshC▟4█AF█  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ░▒▓█
+ MeshC▟4█AF█  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ░▒▓█
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ [PENDING] The contact table, path editor, traces and sharing arrive in milestone 3.              ┃
+┃ [UNAVAILABLE] Contacts aren't available because the local history database couldn't be opened.   ┃
 ┃                                                                                                  ┃
-┃ SYSTEM LOG                                                                                       ┃
-┃ [10:03:00] ▸ LINK ESTABLISHED  MeshCore-k4 · Heltec V4                                           ┃
-┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for                 ┃
+┃ EVENT LOG                                                                                        ┃
+┃ [10:03:00] ▸ CONNECTED  MeshCore-k4 · Heltec V4                                                  ┃
+┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved password ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -90,7 +90,7 @@ styles 5f4feed324489817
 ┃                                                                                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  0 packets heard · 47 contacts · 3 channels · theme neon · motion full
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 3060b3e386168531
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 43e05866ee30af3c

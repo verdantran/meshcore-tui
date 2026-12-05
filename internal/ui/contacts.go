@@ -196,10 +196,10 @@ func hashes(b []byte, size int) string {
 
 func routeText(c radio.Contact) string {
 	if c.PathLen < 0 {
-		return "flood"
+		return "broadcast"
 	}
 	if c.PathLen == 0 {
-		return "direct, in range"
+		return "direct (in range)"
 	}
 	return fmt.Sprintf("direct %s", hashes(c.Path, c.HashSize))
 }
@@ -323,7 +323,7 @@ func tracePath(ct radio.Contact, size int) ([]byte, int, bool) {
 func (m *Model) startTrace(ct radio.Contact) tea.Cmd {
 	path, size, ok := tracePath(ct, m.pathHash())
 	if !ok {
-		m.fail("TRACE  " + ct.Name + " has no stored route; run path discovery (d) first")
+		m.fail("TRACE  " + ct.Name + " has no saved route yet; press d to find one first")
 		return nil
 	}
 	r := m.radio
@@ -360,7 +360,7 @@ func (m *Model) contactsEvent(e radio.Event) tea.Cmd {
 		}
 	case radio.ContactsFull:
 		c.full = true
-		m.addLog(m.now, "CONTACT TABLE FULL  new nodes can't be added; prune with P on the Contacts screen", radio.ToneWarn)
+		m.addLog(m.now, "CONTACT LIST FULL  can't add new radios; press P on Contacts to remove old ones", radio.ToneWarn)
 	case radio.TraceResult:
 		run, ok := c.traces[e.Tag]
 		if !ok {
@@ -546,7 +546,7 @@ func (m *Model) contactAction(s string, ct radio.Contact) (tea.Cmd, bool) {
 		return m.contactAction("m", ct)
 	case "m":
 		if ct.Type != radio.TypeChat && ct.Type != radio.TypeRoom {
-			m.fail("MESSAGE  " + ct.Name + " is a " + strings.ToLower(ct.Type.String()) + "; only chat nodes and rooms take messages")
+			m.fail("MESSAGE  " + ct.Name + " is a " + strings.ToLower(ct.Type.String()) + "; only people and rooms can receive messages")
 			return nil, true
 		}
 		m.jumpToConvo(store.ContactConvo(ct.Key))
@@ -555,11 +555,11 @@ func (m *Model) contactAction(s string, ct radio.Contact) (tea.Cmd, bool) {
 	case "d":
 		c.discovering[ct.Key] = m.now
 		delete(c.found, ct.Key)
-		return m.contactOp("DISCOVERING ROUTE  "+ct.Name, func(ctx context.Context, r radio.Radio) error {
+		return m.contactOp("FINDING ROUTE  "+ct.Name, func(ctx context.Context, r radio.Radio) error {
 			return r.DiscoverPath(ctx, ct.Key)
 		}), true
 	case "r":
-		return m.contactOp("ROUTE RESET  "+ct.Name+" will flood until a new route is learned", func(ctx context.Context, r radio.Radio) error {
+		return m.contactOp("ROUTE RESET  "+ct.Name+" will broadcast until a new route is learned", func(ctx context.Context, r radio.Radio) error {
 			return r.ResetPath(ctx, ct.Key)
 		}), true
 	case "f":
@@ -823,7 +823,7 @@ func (m *Model) overlayKey(s string) tea.Cmd {
 		if s == "y" {
 			keys := append([][32]byte(nil), c.prune...)
 			c.full = false
-			return m.contactOp(fmt.Sprintf("PRUNED  %d contacts", len(keys)), func(ctx context.Context, r radio.Radio) error {
+			return m.contactOp(fmt.Sprintf("REMOVED  %s", plural(len(keys), "contact")), func(ctx context.Context, r radio.Radio) error {
 				for _, k := range keys {
 					if err := r.RemoveContact(ctx, k); err != nil {
 						return err
@@ -931,7 +931,7 @@ func (m *Model) placeContact(ct radio.Contact, in string) {
 		}
 	}
 	if !ok {
-		err = errors.New("a location is latitude, longitude, e.g. 51.4545, -2.5879")
+		err = errors.New("enter latitude, longitude — e.g. 51.4545, -2.5879")
 	}
 	m.fail("LOCATION  " + err.Error())
 }

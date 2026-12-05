@@ -1,23 +1,23 @@
 == 0s ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS 3 · type all · sort last heard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃    NAME                     TYPE      HEARD     ROUTE                    LOC  KEY                ┃
 ┃                                                                                                  ┃
 ┃ ▌  Alice                    Chat      never     direct A3·1E             —    3A                 ┃
-┃    Dundry                   Repeater  never     flood                    —    A3                 ┃
+┃    Dundry                   Repeater  never     broadcast                —    A3                 ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▌Alice  chat                                                                                     ┃
 ┃ key         3AAA010000000000000000000000000000000000000000000000000000000000                     ┃
-┃ last advert 2562047h ago  ·  location    not shared · l places it by hand                        ┃
+┃ last heard  2562047h ago  ·  location    not shared · press l to place on the map                ┃
 ┃ route       direct: 2 hops via A3·1E                                                             ┃
-┃ advert path …                                                                                    ┃
-┃ trace       press t to trace direct A3·1E                                                        ┃
-┃ signing key not pinned · K pins this key to Alice, so messages signed as them can be checked     ┃
+┃ heard via   …                                                                                    ┃
+┃ trace       press t to test direct A3·1E                                                         ┃
+┃ trusted key not trusted · press K to trust this key for Alice (verifies their channel messages)  ┃
 ┃                                                                                                  ┃
-┃ enter or m message · t trace · d discover route · p set route · r reset route · M route on the   ┃
-┃ map · l place on the map · K pin signing key · f favourite · e share · x remove · I import · a   ┃
-┃ heard · A auto-add · P prune · F type or favourites · o sort · / filter                          ┃
+┃ enter/m message · t test route · d find route · p set route · r reset route · M route on map · l ┃
+┃ set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add ┃
+┃ P clean up · F filter type · o sort · / search                                                   ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -26,30 +26,30 @@
 ┃                                                                                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  0 packets heard · 3 contacts · 2 channels · theme neon · motion full
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 7f793f0531d34330
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles b5e0071ab4aeb843
 == 120ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS 3 · type all · sort last heard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃    NAME                     TYPE      HEARD     ROUTE                    LOC  KEY                ┃
-┃                Zed                      Chat      1h ago    flood                    —    B0     ┃
+┃                Zed                      Chat      1h ago    broadcast                —    B0     ┃
 ┃ ▌  Alice                    Chat      never     direct A3·1E             —    3A                 ┃
-┃    Dundry                   Repeater  never     flood                    —    A3                 ┃
+┃    Dundry                   Repeater  never     broadcast                —    A3                 ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▌Alice  chat                                                                                     ┃
 ┃ key         3AAA010000000000000000000000000000000000000000000000000000000000                     ┃
-┃ last advert 2562047h ago  ·  location    not shared · l places it by hand                        ┃
+┃ last heard  2562047h ago  ·  location    not shared · press l to place on the map                ┃
 ┃ route       direct: 2 hops via A3·1E                                                             ┃
-┃ advert path …                                                                                    ┃
-┃ trace       press t to trace direct A3·1E                                                        ┃
-┃ signing key not pinned · K pins this key to Alice, so messages signed as them can be checked     ┃
+┃ heard via   …                                                                                    ┃
+┃ trace       press t to test direct A3·1E                                                         ┃
+┃ trusted key not trusted · press K to trust this key for Alice (verifies their channel messages)  ┃
 ┃                                                                                                  ┃
-┃ enter or m message · t trace · d discover route · p set route · r reset route · M route on the   ┃
-┃ map · l place on the map · K pin signing key · f favourite · e share · x remove · I import · a   ┃
-┃ heard · A auto-add · P prune · F type or favourites · o sort · / filter                          ┃
+┃ enter/m message · t test route · d find route · p set route · r reset route · M route on map · l ┃
+┃ set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add ┃
+┃ P clean up · F filter type · o sort · / search                                                   ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -58,30 +58,30 @@ styles 7f793f0531d34330
 ┃                                                                                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  0 packets heard · 3 contacts · 2 channels · theme neon · motion full
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 65ed397c85a46a15
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 339769c94a33675b
 == 300ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS 3 · type all · sort last heard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃    NAME                     TYPE      HEARD     ROUTE                    LOC  KEY                ┃
-┃    Zed                      Chat      1h ago    flood                    —    B0                 ┃
+┃    Zed                      Chat      1h ago    broadcast                —    B0                 ┃
 ┃ ▌  Alice                    Chat      never     direct A3·1E             —    3A                 ┃
-┃    Dundry                   Repeater  never     flood                    —    A3                 ┃
+┃    Dundry                   Repeater  never     broadcast                —    A3                 ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▌Alice  chat                                                                                     ┃
 ┃ key         3AAA010000000000000000000000000000000000000000000000000000000000                     ┃
-┃ last advert 2562047h ago  ·  location    not shared · l places it by hand                        ┃
+┃ last heard  2562047h ago  ·  location    not shared · press l to place on the map                ┃
 ┃ route       direct: 2 hops via A3·1E                                                             ┃
-┃ advert path …                                                                                    ┃
-┃ trace       press t to trace direct A3·1E                                                        ┃
-┃ signing key not pinned · K pins this key to Alice, so messages signed as them can be checked     ┃
+┃ heard via   …                                                                                    ┃
+┃ trace       press t to test direct A3·1E                                                         ┃
+┃ trusted key not trusted · press K to trust this key for Alice (verifies their channel messages)  ┃
 ┃                                                                                                  ┃
-┃ enter or m message · t trace · d discover route · p set route · r reset route · M route on the   ┃
-┃ map · l place on the map · K pin signing key · f favourite · e share · x remove · I import · a   ┃
-┃ heard · A auto-add · P prune · F type or favourites · o sort · / filter                          ┃
+┃ enter/m message · t test route · d find route · p set route · r reset route · M route on map · l ┃
+┃ set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add ┃
+┃ P clean up · F filter type · o sort · / search                                                   ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -90,30 +90,30 @@ styles 65ed397c85a46a15
 ┃                                                                                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  0 packets heard · 3 contacts · 2 channels · theme neon · motion full
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles b858e0a864b5fb2b
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 2113db29c74bdfa7
 == 600ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CONTACTS 3 · type all · sort last heard ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃    NAME                     TYPE      HEARD     ROUTE                    LOC  KEY                ┃
-┃    Zed                      Chat      1h ago    flood                    —    B0                 ┃
+┃    Zed                      Chat      1h ago    broadcast                —    B0                 ┃
 ┃ ▌  Alice                    Chat      never     direct A3·1E             —    3A                 ┃
-┃    Dundry                   Repeater  never     flood                    —    A3                 ┃
+┃    Dundry                   Repeater  never     broadcast                —    A3                 ┃
 ┃ ──────────────────────────────────────────────────────────────────────────────────────────────── ┃
 ┃ ▌Alice  chat                                                                                     ┃
 ┃ key         3AAA010000000000000000000000000000000000000000000000000000000000                     ┃
-┃ last advert 2562047h ago  ·  location    not shared · l places it by hand                        ┃
+┃ last heard  2562047h ago  ·  location    not shared · press l to place on the map                ┃
 ┃ route       direct: 2 hops via A3·1E                                                             ┃
-┃ advert path …                                                                                    ┃
-┃ trace       press t to trace direct A3·1E                                                        ┃
-┃ signing key not pinned · K pins this key to Alice, so messages signed as them can be checked     ┃
+┃ heard via   …                                                                                    ┃
+┃ trace       press t to test direct A3·1E                                                         ┃
+┃ trusted key not trusted · press K to trust this key for Alice (verifies their channel messages)  ┃
 ┃                                                                                                  ┃
-┃ enter or m message · t trace · d discover route · p set route · r reset route · M route on the   ┃
-┃ map · l place on the map · K pin signing key · f favourite · e share · x remove · I import · a   ┃
-┃ heard · A auto-add · P prune · F type or favourites · o sort · / filter                          ┃
+┃ enter/m message · t test route · d find route · p set route · r reset route · M route on map · l ┃
+┃ set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add ┃
+┃ P clean up · F filter type · o sort · / search                                                   ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -122,7 +122,7 @@ styles b858e0a864b5fb2b
 ┃                                                                                                  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  0 packets heard · 3 contacts · 2 channels · theme neon · motion full
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles ea0a93cf30e547f2
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles af6e72cf3f3ae162

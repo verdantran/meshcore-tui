@@ -74,7 +74,7 @@ func TestExportRunsInTheBackground(t *testing.T) {
 	}
 	finish(m, cmd)
 	data, _ := os.ReadFile(files[0])
-	if !strings.Contains(string(data), "Carol: purdown is back  (2 hops)  [unsigned]") || !strings.Contains(m.log[len(m.log)-1].text, "EXPORTED  1 messages") {
+	if !strings.Contains(string(data), "Carol: purdown is back  (2 hops)  [unsigned]") || !strings.Contains(m.log[len(m.log)-1].text, "EXPORTED  1 message") {
 		t.Fatalf("export:\n%s\nlog: %s", data, m.log[len(m.log)-1].text)
 	}
 }

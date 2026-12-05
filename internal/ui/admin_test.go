@@ -84,7 +84,7 @@ func TestAdminLoginAndStatus(t *testing.T) {
 		t.Fatalf("wrong password: %v\n%s", sess.State, h.screen())
 	}
 	h.key(tea.KeyEnter) // the dashboard offers another go
-	if !strings.Contains(h.screen(), "LOG IN TO DUNDRY") {
+	if !strings.Contains(h.screen(), "SIGN IN TO DUNDRY") {
 		t.Fatalf("retry prompt:\n%s", h.screen())
 	}
 	h.keys("passwordx")
@@ -96,7 +96,7 @@ func TestAdminLoginAndStatus(t *testing.T) {
 	h.until("admin login", func() bool { return sess.State == admin.LoggedIn })
 	h.idle(sess)
 	scr = h.screen()
-	for _, want := range []string{"ADMIN › Dundry (admin) · fw v1.18.0", "[ OK ] ADMIN", "Uptime", "Battery 4.", "Noise floor", "Packets", "Errors", "polled"} {
+	for _, want := range []string{"ADMIN › Dundry (admin) · fw v1.18.0", "[ OK ] ADMIN", "Uptime", "Battery 4.", "Background noise", "Packets", "Errors", "polled"} {
 		if !strings.Contains(scr, want) {
 			t.Errorf("status lacks %q:\n%s", want, scr)
 		}
@@ -142,7 +142,7 @@ func TestAdminLoginAndStatus(t *testing.T) {
 	}
 	h.keys("L")
 	h.settle()
-	if sess.State != admin.LoggedOut || !strings.Contains(h.screen(), "LOGGED OUT") {
+	if sess.State != admin.LoggedOut || !strings.Contains(h.screen(), "SIGNED OUT") {
 		t.Errorf("logout: %v", sess.State)
 	}
 	h.key(tea.KeyEnter)
@@ -344,7 +344,7 @@ func TestAdminPanes(t *testing.T) {
 	h.keys("jjjjk")
 
 	pane(paneRegions)
-	if scr := h.screen(); !strings.Contains(scr, "bristol") || !strings.Contains(scr, "⌂ home") || !strings.Contains(scr, "flood denied") {
+	if scr := h.screen(); !strings.Contains(scr, "bristol") || !strings.Contains(scr, "⌂ home") || !strings.Contains(scr, "broadcast blocked") {
 		t.Fatalf("regions:\n%s", scr)
 	}
 	h.keys("x")
@@ -467,14 +467,14 @@ func TestAdminGuestAndRoom(t *testing.T) {
 	}
 	h.key(tea.KeyRight)
 	h.key(tea.KeyRight)
-	if !strings.Contains(h.screen(), "Settings needs an admin login") {
+	if !strings.Contains(h.screen(), "Settings needs admin access") {
 		t.Fatalf("guests can't change settings:\n%s", h.screen())
 	}
 	for range 6 {
 		h.key(tea.KeyRight)
 	}
 	h.typeLine("ver")
-	if !strings.Contains(h.m.log[len(h.m.log)-1].text, "needs an admin login") {
+	if !strings.Contains(h.m.log[len(h.m.log)-1].text, "needs an admin sign-in") {
 		t.Error("guests have no console")
 	}
 	h.key(tea.KeyEscape)
@@ -620,11 +620,11 @@ func TestRoomLoginFromChats(t *testing.T) {
 	h := newHarness(t)
 	room := h.contact("Clifton Room")
 	h.m.jumpToConvo(store.ContactConvo(room.Key))
-	if !strings.Contains(h.screen(), "Not logged in") {
+	if !strings.Contains(h.screen(), "Not signed in") {
 		t.Fatalf("room banner:\n%s", h.screen())
 	}
 	h.keys("L")
-	if h.m.tab != 4 || !strings.Contains(h.screen(), "LOG IN TO CLIFTON ROOM") {
+	if h.m.tab != 4 || !strings.Contains(h.screen(), "SIGN IN TO CLIFTON ROOM") {
 		t.Fatalf("L opens the login:\n%s", h.screen())
 	}
 	h.typeLine("room")
@@ -671,7 +671,7 @@ func TestAdminWaitingAndEmptyStates(t *testing.T) {
 		{paneNeighbours, func() { sess.NeighbourAt = time.Time{} }, "Press u to ask which repeaters", "asking for its neighbours"},
 		{paneACL, func() { sess.ACLAt = time.Time{} }, "Press u to read who has access", "reading the access list"},
 		{paneRegions, func() { sess.RegionsAt = time.Time{} }, "Press u to read the region tree", "reading regions"},
-		{paneTelemetry, func() { sess.TelemetryAt = time.Time{} }, "Press u to ask for its sensor readings", "asking for telemetry"},
+		{paneTelemetry, func() { sess.TelemetryAt = time.Time{} }, "Press u to check sensor readings", "asking for sensor readings"},
 	}
 	for _, c := range cases {
 		h.m.adm.pane = c.pane
@@ -745,7 +745,7 @@ func TestLocalConsole(t *testing.T) {
 	h.idle(sess)
 	scr := h.screen()
 	for _, want := range []string{"STATUS › Dundry (admin) · fw v1.18.0 · local console", "1 STATUS ╱ 2 HEALTH", "9 CONSOLE", "Battery 4.11 V",
-		"Noise floor -113", "Errors   rx 14", "1-9 screens", "polled 1s ago, every 1m"} {
+		"Background noise -113", "Errors   receive 14", "1-9 screens", "checked 1s ago, every 1m"} {
 		if !strings.Contains(scr, want) {
 			t.Errorf("local status lacks %q:\n%s", want, scr)
 		}
@@ -805,7 +805,7 @@ func TestLocalConsole(t *testing.T) {
 	}
 
 	h.m.Update(tea.KeyPressMsg{Code: 'w', Mod: tea.ModCtrl})
-	if !strings.Contains(h.lastLog(), "split panes are for companion mode") || h.m.paneKey {
+	if !strings.Contains(h.lastLog(), "split screen only works with your own radio") || h.m.paneKey {
 		t.Error("no split panes on a repeater")
 	}
 	h.keys("9")
@@ -980,13 +980,13 @@ func TestFavouriteFilters(t *testing.T) {
 		t.Errorf("favourites come first:\n%s", h.screen())
 	}
 	h.keys("F")
-	if nodes := h.m.adminNodes(); len(nodes) != 1 || !strings.Contains(h.screen(), "1 FAVOURITES") {
+	if nodes := h.m.adminNodes(); len(nodes) != 1 || !strings.Contains(h.screen(), "1 FAVOURITE") {
 		t.Errorf("favourites only: %v\n%s", nodes, h.screen())
 	}
 	h.m.opt.Keychain.Set(h.contact("Kelston").Key, "password")
 	h.m.opt.Keychain.Set(h.contact("Dundry").Key, "password")
 	h.keys("U")
-	if !strings.Contains(plainLog(h), "POLLING  1 nodes") {
+	if !strings.Contains(plainLog(h), "POLLING  1 node") {
 		t.Errorf("U polls only the favourites:\n%s", plainLog(h))
 	}
 	h.choose("Kelston")
@@ -1025,7 +1025,7 @@ func TestAdminHintWithAFullList(t *testing.T) {
 	h.keys("5")
 	for range 30 {
 		h.keys("j")
-		if got := h.screen(); !strings.Contains(got, "enter open · L log in") || !strings.Contains(got, "▌") {
+		if got := h.screen(); !strings.Contains(got, "enter open · L sign in/out") || !strings.Contains(got, "▌") {
 			t.Fatalf("hint or selection gone:\n%s", got)
 		}
 	}

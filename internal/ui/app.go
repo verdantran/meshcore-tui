@@ -369,7 +369,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case SlowTerminalMsg:
 		if m.level == motion.Full && !m.opt.MotionChosen {
 			m.level = motion.Reduced
-			m.addLog(m.now, "MOTION  reduced: the terminal is slow to draw to · v changes it", radio.ToneInfo)
+			m.addLog(m.now, "ANIMATIONS  reduced because your terminal is drawing slowly · press v to change", radio.ToneInfo)
 		}
 	case eventMsg:
 		cmds = append(cmds, m.safely("something the radio sent", func() tea.Cmd { return m.apply(msg.e) }))
@@ -544,7 +544,7 @@ func (m *Model) apply(e radio.Event) tea.Cmd {
 		m.readyAt = now
 		m.boot.done(now)
 		m.stats.battFrom, m.stats.battTo, m.stats.battAt = float64(e.Battery.MilliVolts), float64(e.Battery.MilliVolts), time.Time{}
-		m.addLog(now, "LINK ESTABLISHED  "+e.Self.Name+" · "+e.Device.Model, radio.ToneOK)
+		m.addLog(now, "CONNECTED  "+e.Self.Name+" · "+e.Device.Model, radio.ToneOK)
 		m.wifiNote()
 		if m.level == motion.Off {
 			m.enterMain()
@@ -565,11 +565,11 @@ func (m *Model) apply(e radio.Event) tea.Cmd {
 	case radio.Lost:
 		m.linked = linkLost
 		m.glitch = now
-		m.addLog(now, "LINK LOST  "+untrusted.Line(e.Err.Error())+"  reconnecting…", radio.ToneFail)
+		m.addLog(now, "CONNECTION LOST  "+untrusted.Line(e.Err.Error())+" · reconnecting…", radio.ToneFail)
 	case radio.Restored:
 		m.linked = linkUp
 		m.trust = trustChecking // whatever answered may not be the same radio; it proves itself again on Ready
-		m.addLog(now, "LINK RESTORED", radio.ToneOK)
+		m.addLog(now, "RECONNECTED", radio.ToneOK)
 		m.device.loaded, m.device.err = false, nil // a reboot or reset may have changed everything
 	case radio.Packet:
 		s := &m.stats
@@ -675,7 +675,7 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	}
 	if s == "ctrl+w" && m.phase == phaseMain && !m.typing() {
 		if m.repeaterMode() {
-			m.addLog(m.now, "PANES  split panes are for companion mode; a repeater's screens show one at a time", radio.ToneInfo)
+			m.addLog(m.now, "PANES  split screen only works with your own radio; repeater screens show one at a time", radio.ToneInfo)
 			return nil, false
 		}
 		m.paneKey = true
@@ -959,14 +959,14 @@ func (m *Model) screenKeys() []string {
 	th := m.th
 	key := func(k, what string) string { return helpRow(th, k, what) }
 	if m.tab == 5 {
-		return []string{key("↑↓ j k", "choose a setting; g G the first or last"), key("enter space", "edit it, switch it, or run it"),
-			key("u", "read the settings again"), key("c", "open the radio console, on companion firmware v1.18.0 and newer; :radio console too"),
+		return []string{key("↑↓ j k", "choose a setting (g jumps to top, G to bottom)"), key("enter space", "edit, switch on/off, or run"),
+			key("u", "reload settings from the radio"), key("c", "open the radio command console (needs firmware v1.18.0+; :radio console too)"),
 			key("esc", "cancel an edit"),
-			key("", "radio changes and a new identity ask for y; a reboot or factory reset needs a word typed"), ""}
+			key("", "radio changes and identity changes ask for y; reboots and factory resets ask you to type a confirmation word"), ""}
 	}
 	if m.tab == 6 {
-		return []string{key("", fmt.Sprintf("the radio's counters are read every %s while this screen is open", statsEvery)),
-			key("", "the mesh overview counts the packets heard since connecting"), ""}
+		return []string{key("", fmt.Sprintf("your radio's counters refresh every %s while this screen is open", statsEvery)),
+			key("", "the mesh overview counts public radio traffic heard since you connected"), ""}
 	}
 	if m.tab == 4 {
 		if _, sess, ok := m.openNode(); ok {
@@ -975,94 +975,94 @@ func (m *Model) screenKeys() []string {
 				lines = append(lines, key(h.k, h.v))
 			}
 			if m.adm.pane == paneHealth {
-				lines = append(lines, key("", "with the cursor: ←→ step through time, g G the oldest or newest, esc stops"))
+				lines = append(lines, key("", "while inspecting charts: ←→ step through time, g G jump to oldest or newest, esc stops"))
 			}
 			if m.adm.pane == paneConsole {
-				lines = append(lines, key("", "type commands as on the node's serial console; erasing asks for y, and a reboot, new password or radio change needs the node's name"))
+				lines = append(lines, key("", "type advanced commands for this node; erasing asks for y, and risky actions ask for the node's name"))
 			}
-			lines = append(lines, "", th.Fg(th.Muted, true).Render("ANY PANE"))
+			lines = append(lines, "", th.Fg(th.Muted, true).Render("ANY TAB"))
 			if m.adm.local {
-				lines = append(lines, key("1-9 ←→", "switch screens: status, health, settings, neighbours, access, regions, telemetry, log, console"))
+				lines = append(lines, key("1-9 ←→", "switch tabs: status, health, settings, neighbours, access, regions, telemetry, log, console"))
 			} else {
 				lines = append(lines, key("←→", "switch between status, health, settings, neighbours, access, regions, telemetry, log and console"),
-					key("L", "log in or out"), key("w", fmt.Sprintf("watch the node: polled every %s and kept, for Health", every(m.watchEvery()))), key("esc", "back to the node list"))
+					key("L", "sign in or out"), key("w", fmt.Sprintf("watch this node: check its status every %s and save it for Health charts", every(m.watchEvery()))), key("esc", "back to the node list"))
 			}
-			return append(lines, key("B", "battery type: Li-ion, LiPo, LiFePO4, or none when wired, for reading its charge"), "")
+			return append(lines, key("B", "change battery type (Li-ion, LiPo, LiFePO4, or wired) for an accurate charge %"), "")
 		}
-		return []string{key("↑↓ j k", "choose a repeater or room server"), key("enter", "open it, logging in first; an empty password is a guest login"),
-			key("L", "log in or out"), key("u U", "poll the node now · poll every node shown, one at a time"),
-			key("f F", "mark a favourite · show favourites only"), key("x", "forget a saved password"),
-			key("w", fmt.Sprintf("watch a node: its status is polled every %s and kept, for the Health screen", every(m.watchEvery()))),
-			key("H", "open a node's kept history without logging in"),
-			key("B", "battery type: Li-ion, LiPo, LiFePO4, or none when wired, for reading its charge"), ""}
+		return []string{key("↑↓ j k", "choose a repeater or room server"), key("enter", "open it (signs in first; leave the password blank to sign in as a guest)"),
+			key("L", "sign in or out"), key("u U", "check status now · check every reachable node, one at a time"),
+			key("f F", "mark as favourite · show favourites only"), key("x", "forget a saved password"),
+			key("w", fmt.Sprintf("watch a node: check its status every %s and save history for the Health screen", every(m.watchEvery()))),
+			key("H", "view saved Health history without signing in"),
+			key("B", "change battery type (Li-ion, LiPo, LiFePO4, or wired) for an accurate charge %"), ""}
 	}
 	if m.tab == 2 {
-		return []string{key("←↑↓→ h j k l", "move the map"), key("+ -", "zoom in and out"), key("m", "back to your whole mesh"),
-			key("[ ]", "pick out a route, newest first; esc shows them all again"),
-			key("path", "M on a packet, message or contact shows just its path: [ ] other copies, m fits it, esc goes back"),
-			key("d", "download streets: roads, rivers and towns for your mesh's area from OpenFreeMap, or more of it; esc stops"),
-			key("n r", "town and node names · main roads"),
-			key("space", "the show menu: switch repeaters, companions, room servers, sensors, recent routes, traffic, names and roads on or off"),
-			key("t", "the traffic layer: links get more saturated the more packets crossed them lately; t again counts the last hour, then hides it"),
-			key("f F", "pick out the busiest nodes' traffic one at a time, forwards or back, fading the rest; esc shows it all again"),
-			key("esc", "stop a download, then drop the picked route, then the picked node"),
-			key("", fmt.Sprintf("only the busiest %d links are drawn; dashed ones are guesses between repeaters that share a hash", trafficLinks)),
-			key("", fmt.Sprintf("the newest %d routes are drawn, fading out over %s; [ ] picks any of the last %d", mapview.RoutesShown, "ten minutes", mapRoutes)),
-			key(":map update", "download the street detail again · :map remove deletes it"),
-			key("", "only adverts and messages on open channels travel the map, as on the Packets screen"),
-			key("", "a hop's colour is its signal where known: measured for the last hop, from traces and neighbour lists for the rest"), ""}
+		return []string{key("←↑↓→ h j k l", "move around the map"), key("+ -", "zoom in and out"), key("m", "fit your whole network on screen"),
+			key("[ ]", "step through recent message paths, newest first; esc shows all again"),
+			key("path", "press M on any packet, message or contact to view just its path ([ ] switches copies, m fits, esc goes back)"),
+			key("d", "download the street map (roads, rivers and towns) for your area from OpenFreeMap; esc stops"),
+			key("n r", "show/hide place and radio names · show/hide main roads"),
+			key("space", "open the Show menu to hide or show kinds of radios, routes, traffic, names and roads"),
+			key("t", "traffic lines: brighter lines carried more recent traffic; press t again for the last hour, then off"),
+			key("f F", "highlight one busy radio's connections at a time (forwards or back); esc shows everything again"),
+			key("esc", "stop a download, then clear the selected route, then clear the focused radio"),
+			key("", fmt.Sprintf("only the busiest %d connections are drawn; dashed lines mean several repeaters share the same short ID", trafficLinks)),
+			key("", fmt.Sprintf("the newest %d routes stay drawn and fade over %s; [ ] lets you inspect the last %d", mapview.RoutesShown, "ten minutes", mapRoutes)),
+			key(":map update", "refresh the downloaded street map · :map remove deletes it"),
+			key("", "only public announcements and public channel messages appear on the map, just like on Packets"),
+			key("", "green, yellow and red lines show signal quality where known (measured on the last hop or from traces)"), ""}
 	}
 	if m.tab == 3 {
-		return []string{key("↑↓ j k", "choose a packet; g G the newest or oldest"), key("enter M", "show the packet's path on the map, with each copy heard"),
-			key("[ ]", "step through decoded fields, highlighting their bytes"),
-			key("space", "pause, so the list holds still"), key("F", "filter by route: all, flood, direct"), key("+ -", "raise or lower the minimum signal"),
-			key("/", "filter by text"), key("y", "copy the packet's bytes"), key("C", "clear the list"),
-			key(":export packets", "save the visible packets as JSON lines"), ""}
+		return []string{key("↑↓ j k", "choose a packet (g jumps to newest, G to oldest)"), key("enter M", "show the packet's path on the map, including every repeat heard"),
+			key("[ ]", "step through decoded fields and highlight their matching bytes"),
+			key("space", "pause the live list so rows stop scrolling"), key("F", "filter by route type: all, flood (broadcast), direct"), key("+ -", "raise or lower the minimum signal filter"),
+			key("/", "filter packets by text"), key("y", "copy the packet's raw data (private bytes stay hidden)"), key("C", "clear the packet list"),
+			key(":export packets", "save the visible packets to a file (JSON lines)"), ""}
 	}
 	if m.tab == 1 {
-		return []string{key("↑↓ j k", "choose a contact"), key("enter m", "message them; enter on a repeater opens it in Admin"),
-			key("t", "trace the route, showing signal at each hop"),
-			key("d", "discover a fresh route"), key("p", "set the route by hand"), key("r", "reset the route, so messages flood"),
-			key("f", "favourite"), key("K", "pin their signing key to their name, or unpin it"), key("e", "share as a QR code and meshcore:// link; y copies it"),
+		return []string{key("↑↓ j k", "choose a contact"), key("enter m", "message them (enter on a repeater opens it in Admin)"),
+			key("t", "test the route step by step, showing signal quality at each hop"),
+			key("d", "search for a fresh route to them"), key("p", "choose repeaters for the route by hand"), key("r", "clear the saved route so messages broadcast to find a new one"),
+			key("f", "mark or unmark as favourite"), key("K", "trust their signing key so signed channel messages show as verified"), key("e", "share as a QR code and meshcore:// link (y copies it)"),
 			key("x", "remove from the radio"),
-			key("l", "place it on the map by hand, for a node that doesn't share a location; empty clears it"),
-			key("M", "show the way to them on the map: the newest trace, else the stored route, else their advert's path"),
-			key("I", "import a meshcore:// link"), key("a", "nodes heard but not added"), key("A", "auto-add settings"),
-			key("P", "suggest contacts to prune"), key("F", "filter by type or favourites"), key("o", "sort"), key("/", "filter by name"), ""}
+			key("l", "set a map location by hand if they don't share one (leave blank to clear)"),
+			key("M", "show their route on the map (newest trace, saved route, or how they were heard)"),
+			key("I", "import a contact from a meshcore:// link"), key("a", "see radios heard nearby that aren't saved yet"), key("A", "choose which new radios are added automatically"),
+			key("P", "suggest quiet contacts to remove when the list is full"), key("F", "filter by type or favourites"), key("o", "change sort order"), key("/", "filter by name"), ""}
 	}
 	if m.tab == 0 && m.chats.board != nil {
-		return []string{key("←↑↓→ h j k l", "move around the board"), key("enter space", "pick up one of your pieces, then put it down where it goes; esc puts it back"),
-			key("click", "a piece, then where it goes, as enter does"), key("i", "type a move: Nf3, exd5, O-O, or squares like g1f3 and e7e8q"),
-			key("f", "turn the board round"), key("n", "pick a side for a new game, w or b; with no game, your first move starts one as white"),
-			key("d", "offer a draw, or accept theirs; a move turns an offer down"), key("R", "resign, once you've confirmed it"),
-			key("S", "send your position when your boards don't match, so theirs is put back in step with yours"),
-			key("r", "send your latest move again if it never got a receipt"),
-			key("L", "the board alone, or with the conversation beside it"), key("tab", "between the board and the conversation beside it"),
-			key("esc", "leave the board open and go back to the list, to pick another conversation; c comes back to it"),
-			key("c", "close the board"), ""}
+		return []string{key("←↑↓→ h j k l", "move around the board"), key("enter space", "pick up one of your pieces, then place it on a highlighted square; esc puts it back"),
+			key("click", "click a piece, then click where to move it"), key("i", "type a move like Nf3, exd5, O-O, or squares like g1f3 and e7e8q"),
+			key("f", "flip the board around"), key("n", "start a new game and choose white (w) or black (b); if no game is active, your first move starts as white"),
+			key("d", "offer a draw, or accept theirs (making a move declines an offer)"), key("R", "resign the game (asks first)"),
+			key("S", "send your board position if your two boards get out of sync"),
+			key("r", "resend your latest move if it wasn't delivered"),
+			key("L", "switch between board only, or board beside the chat"), key("tab", "switch focus between the board and the chat"),
+			key("esc", "leave the board open and return to the chat list (press c to jump back to it)"),
+			key("c", "close the chess board"), ""}
 	}
 	if m.tab == 0 {
-		return []string{key("↑↓ j k", "choose a conversation; g G the first or last"), key("enter i", "write a message; enter sends"), key("tab", "while writing, complete an @name; again for the next match"),
-			key("*bold*", "in messages, *bold*, _italic_, ~struck~ and `code` are drawn that way, as the chat apps write them"),
-			key(":name:", "while writing, an emoji: :joy: becomes 😂, and :jo offers a list; ↑↓ choose, tab or enter insert, esc closes it"),
-			key("esc", "stop writing, or clear the filter"), key("/", "filter this conversation"),
-			key("pgup pgdn", "scroll history; ctrl+u ctrl+d too"),
-			key("→", "pick a message: ↑↓ move, g G the oldest or newest, ← or esc goes back"),
-			key("r", "reply to the picked message, or the newest one received; in a channel it names them"),
-			key("y", "copy the picked message"),
-			key("paste", "pastes into whatever you're typing in; in Chats it starts a message"),
-			key("S", "sign your messages on the open channel, or stop; ctrl+s while writing flips it for one message"),
-			key("K", "on a picked signed message, pin its key to the sender's name, or unpin it; replacing a pin asks first"),
-			key("i", "on a picked message, its signal: SNR and RSSI, and every copy heard of it or, for one you sent, each repeat; P opens its packets"),
-			key("▁ weak", "a message that came in, or whose repeats came back, below 0 dB SNR; i has the figures"),
-			key("M", "show on the map the route of the picked message, or the newest received"),
-			key("R", "send your newest failed message again; on a picked one, R or enter sends that one"),
-			key("L", "log in to or out of the room server whose conversation is open"),
-			key("m", "mute the open conversation, or unmute it: its messages still arrive, without notifications; :mute 8h mutes for a while"),
-			key("n", "add a channel: #name, a private one with its secret, or a shared link; the + row under the channels does the same"),
-			key("J", "on a picked message that mentions a #channel you're not in, join it"),
-			key("e x", "share or leave the channel that's open; :channel rename renames it"),
-			key("c", "play chess with the person whose conversation is open; each move is a message to them"), ""}
+		return []string{key("↑↓ j k", "choose a conversation (g jumps to top, G to bottom)"), key("shift+↑↓ K J", "move the selected channel up or down the list"), key("enter i", "start typing a message; enter sends"), key("tab", "while typing, autocomplete an @name (press again for next match)"),
+			key("*bold*", "wrap text in *bold*, _italic_, ~strikethrough~ or `code` to format it"),
+			key(":name:", "type an emoji name like :joy: for 😂, or :jo to pick from a list (↑↓ choose, tab/enter insert, esc closes)"),
+			key("esc", "stop typing, or clear the active filter"), key("/", "filter messages in this conversation"),
+			key("pgup pgdn", "scroll older messages (ctrl+u and ctrl+d too)"),
+			key("→", "select a message: ↑↓ move, g G jump to oldest or newest, ← or esc goes back"),
+			key("r", "reply to the selected message (or the latest one received)"),
+			key("y", "copy the selected message"),
+			key("paste", "paste into any text box (starts a message in Chats)"),
+			key("S", "turn message signing on or off for this channel (proves messages came from you; ctrl+s toggles it for one message)"),
+			key("K", "on a signed message, trust this sender's key so future messages show ✓ verified"),
+			key("i", "on a selected message, view its signal strength and every repeat heard (P opens its raw packets)"),
+			key("▁ weak", "marks a message received with a weak radio signal; select it and press i for details"),
+			key("M", "show the route of the selected message (or latest received) on the map"),
+			key("R", "resend your newest failed message (or select a failed one and press R or enter)"),
+			key("L", "sign in to or out of the open room server"),
+			key("m", "mute or unmute notifications for this conversation (:mute 8h mutes temporarily)"),
+			key("n", "add or join a channel (#public, private with secret, or shared link; + add a channel does the same)"),
+			key("J", "on a selected message that mentions a #channel you haven't joined, join it"),
+			key("e x", "share or leave the open channel (:channel rename renames a private one)"),
+			key("c", "play chess with the person in this direct chat (each move is sent as a message)"), ""}
 	}
 	return nil
 }

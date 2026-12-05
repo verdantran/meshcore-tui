@@ -194,7 +194,7 @@ func widthReport(out io.Writer, s session, w widths, setting string) {
 		fmt.Fprintf(out, "inside tmux, which answers for its own grid; the terminal attached: %s\n", client)
 	}
 	if len(w.probes) < len(widthProbes) {
-		fmt.Fprintln(out, "couldn't measure: the terminal didn't say where the cursor landed, or reads from it can't be timed out (as on macOS), so nothing is changed")
+		fmt.Fprintln(out, "Couldn't measure emoji widths: this terminal didn't answer the cursor check (or reads can't be timed out, as on macOS), so default widths are used.")
 		return
 	}
 	row := func(what, s string, drawn int) {

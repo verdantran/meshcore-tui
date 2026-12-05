@@ -342,12 +342,12 @@ func (m *Model) header() string {
 	if m.chemistry(r.Self.PubKey) == radio.Wired {
 		power = seg("wired", th.Cyan, true)
 	}
-	state := seg(" ● LINKED", th.Green, true)
+	state := seg(" ● CONNECTED", th.Green, true)
 	switch m.linked {
 	case linkLost:
 		state = seg(" "+string(motion.RampRune(now))+" RECONNECTING", th.Yellow, true)
 	case linkDown:
-		state = seg(" ✕ DOWN", th.Red, true)
+		state = seg(" ✕ DISCONNECTED", th.Red, true)
 	}
 	// Details in order of importance; the least important drop first when the terminal is narrow.
 	details := []string{
@@ -420,9 +420,9 @@ func (m *Model) repeaterTabs() string {
 }
 
 var pending = map[int]string{
-	0: "Message history isn't available: the store couldn't be opened.",
-	1: "The contact table, path editor, traces and sharing arrive in milestone 3.",
-	3: "The live packet inspector arrives in milestone 4. Raw packets already scroll along the footer.",
+	0: "Message history isn't available because the local history database couldn't be opened.",
+	1: "Contacts aren't available because the local history database couldn't be opened.",
+	4: "Admin isn't available because the local history database couldn't be opened.",
 }
 
 func (m *Model) body(w, h int) []string {
@@ -430,7 +430,7 @@ func (m *Model) body(w, h int) []string {
 	mainH := m.mainHeight(h)
 	var debug []string
 	if m.debug {
-		debug = m.panel("FRAMES", m.frameLines(h-mainH-2, w-4), w, h-mainH, th.Cyan, false)
+		debug = m.panel("RAW RADIO LOG", m.frameLines(h-mainH-2, w-4), w, h-mainH, th.Cyan, false)
 	}
 
 	if m.help {
@@ -495,8 +495,8 @@ func (m *Model) screenBox(tab, w, h int, focused bool) []string {
 		title, content = m.contactsTitle(), m.renderContacts(iw, ih)
 	default:
 		title = tabNames[tab]
-		content = append(content, th.Fg(th.Yellow, true).Render("[PENDING] ")+th.Fg(th.Muted, false).Render(pending[tab]))
-		content = append(content, "", th.Fg(th.Muted, true).Render("SYSTEM LOG"))
+		content = append(content, th.Fg(th.Yellow, true).Render("[UNAVAILABLE] ")+th.Fg(th.Muted, false).Render(pending[tab]))
+		content = append(content, "", th.Fg(th.Muted, true).Render("EVENT LOG"))
 		room := ih - len(content)
 		start := max(len(m.log)-room, 0)
 		for _, l := range m.log[start:] {
@@ -565,7 +565,7 @@ func (m *Model) footer() []string {
 		status = " " + m.repeaterStatus()
 	} else if !s.lastRx.IsZero() {
 		snr := s.currentSNR(now)
-		status += dot + th.Fg(th.Muted, false).Render("last rx "+ago(now.Sub(s.lastRx))+" ") +
+		status += dot + th.Fg(th.Muted, false).Render("last heard "+ago(now.Sub(s.lastRx))+" ") +
 			th.Fg(th.SNR(s.snrTo), true).Render(fmt.Sprintf("SNR %+.2f", snr)) +
 			th.Fg(th.Muted, false).Render(fmt.Sprintf("  RSSI %d", s.rssi))
 	}
@@ -574,7 +574,7 @@ func (m *Model) footer() []string {
 		contacts, channels = m.chat.ContactCount(), len(m.chat.Channels()) // they change after connecting
 	}
 	if !m.repeaterMode() {
-		status += dot + th.Fg(th.Muted, false).Render(fmt.Sprintf("%d contacts · %d channels", contacts, channels))
+		status += dot + th.Fg(th.Muted, false).Render(plural(contacts, "contact")+" · "+plural(channels, "channel"))
 	}
 	status += dot + th.Fg(th.Dim, false).Render("theme "+m.themeTo.Name+" · motion "+m.level.String())
 
@@ -582,7 +582,7 @@ func (m *Model) footer() []string {
 	if n := len(m.log); n > 0 {
 		logLine = " " + m.logRow(m.log[n-1], true)
 	}
-	keys := th.Fg(th.Dim, false).Render(" 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit")
+	keys := th.Fg(th.Dim, false).Render(" 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit")
 	if m.repeaterMode() {
 		keys = th.Fg(th.Dim, false).Render(" 1-9 screens · ←→ next · : command · ? help · T theme · v motion · q quit")
 	}
@@ -633,7 +633,7 @@ func (m *Model) frameLines(n, w int) []string {
 		out = append(out, line)
 	}
 	if len(out) == 0 {
-		out = append(out, th.Fg(th.Dim, false).Render("no frames yet"))
+		out = append(out, th.Fg(th.Dim, false).Render("no raw radio messages yet"))
 	}
 	return out
 }
@@ -703,14 +703,14 @@ func (m *Model) repeaterStatus() string {
 	}
 	p, ok := sess.Latest()
 	if !ok {
-		return th.Fg(th.Muted, false).Render("waiting for its first status")
+		return th.Fg(th.Muted, false).Render("waiting for first status check…")
 	}
 	st := statsOf(p)
 	out := th.Fg(th.Muted, false).Render("up "+uptime(st.UpTimeSecs)) + dot +
 		th.Fg(th.Muted, false).Render(fmt.Sprintf("%s received · %s sent", commas(int(st.PacketsRecv)), commas(int(st.PacketsSent)))) + dot +
-		th.Fg(th.Muted, false).Render("polled "+ago(m.now.Sub(p.At))+", every "+every(m.watchEvery()))
+		th.Fg(th.Muted, false).Render("checked "+ago(m.now.Sub(p.At))+", every "+every(m.watchEvery()))
 	if n := len(m.historyOf(sess.Key)); n > 0 {
-		out += dot + th.Fg(th.Muted, false).Render(plural(n, "poll")+" kept")
+		out += dot + th.Fg(th.Muted, false).Render(plural(n, "check")+" saved")
 	}
 	return out
 }

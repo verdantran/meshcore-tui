@@ -1,8 +1,8 @@
 == opening ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct · 2 hops A3·1E · M shows i ┃
+┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct route · 2 hops A3·1E · M s ┃
 ┃  # Public                        │   you play white                                            │                                         ┃
 ┃  # bristol                       │                                                             │                                         ┃
 ┃  # hilltop                       │  8                                                          │                                         ┃
@@ -42,13 +42,13 @@
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:02] ▸ MSG  Bob · Bob: played 3... a6
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles c4b1e1cd8af1cf54
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles ca0eab6522396b32
 == half open ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct · 2 hops A3·1E · M shows i ┃
+┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct route · 2 hops A3·1E · M s ┃
 ┃  # Public                        │   you play white                                            │                                         ┃
 ┃  # bristol                       │                                                             │                                         ┃
 ┃  # hilltop                       │  8                                                          │                                         ┃
@@ -88,13 +88,13 @@ styles c4b1e1cd8af1cf54
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:02] ▸ MSG  Bob · Bob: played 3... a6
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles 9ffcfbcd6b52a601
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles 809b03e9c8d096c3
 == capture starts ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct · 2 hops A3·1E · M shows i ┃
+┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct route · 2 hops A3·1E · M s ┃
 ┃  # Public                        │   you play white                                            │                                         ┃
 ┃  # bristol                       │     ▐▙█▟▌           ▟▖   ▙ █ ▟   ▄█▄     ▟▖    ▗▟▙▖  ▐▙█▟▌  │                                         ┃
 ┃  # hilltop                       │  8   ███           ▐▟█   ▝███▘  ▗▄█▄▖   ▐▟█   ▐▛▜██   ███   │                                         ┃
@@ -134,13 +134,13 @@ styles 9ffcfbcd6b52a601
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:32] ▸ █
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles 24f13159880bc1e9
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles ef685f910e5a2777
 == half way ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct · 2 hops A3·1E · M shows i ┃
+┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct route · 2 hops A3·1E · M s ┃
 ┃  # Public                        │   you play white                                            │                                         ┃
 ┃  # bristol                       │     ▐▙█▟▌           ▟▖   ▙ █ ▟   ▄█▄     ▟▖    ▗▟▙▖  ▐▙█▟▌  │                                         ┃
 ┃  # hilltop                       │  8   ███           ▐▟█   ▝███▘  ▗▄█▄▖   ▐▟█   ▐▛▜██   ███   │                                         ┃
@@ -180,13 +180,13 @@ styles 24f13159880bc1e9
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:32] ▸ MSG  Bob · Bob: played█
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles d436a35e57af87ca
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles 85d8129bf76a2ad4
 == landed ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct · 2 hops A3·1E · M shows i ┃
+┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct route · 2 hops A3·1E · M s ┃
 ┃  # Public                        │   you play white                                            │                                         ┃
 ┃  # bristol                       │     ▐▙█▟▌           ▟▖   ▙ █ ▟   ▄█▄     ▟▖    ▗▟▙▖  ▐▙█▟▌  │                                         ┃
 ┃  # hilltop                       │  8   ███           ▐▟█   ▝███▘  ▗▄█▄▖   ▐▟█   ▐▛▜██   ███   │                                         ┃
@@ -226,13 +226,13 @@ styles d436a35e57af87ca
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:32] ▸ MSG  Bob · Bob: played 4... dxc6
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles 628d23adf8614df3
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles 4499647e455361af
 == flash settling ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct · 2 hops A3·1E · M shows i ┃
+┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct route · 2 hops A3·1E · M s ┃
 ┃  # Public                        │   you play white                                            │                                         ┃
 ┃  # bristol                       │     ▐▙█▟▌           ▟▖   ▙ █ ▟   ▄█▄     ▟▖    ▗▟▙▖  ▐▙█▟▌  │                                         ┃
 ┃  # hilltop                       │  8   ███           ▐▟█   ▝███▘  ▗▄█▄▖   ▐▟█   ▐▛▜██   ███   │                                         ┃
@@ -272,13 +272,13 @@ styles 628d23adf8614df3
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:32] ▸ MSG  Bob · Bob: played 4... dxc6
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles 7be3fd1e56fc933e
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles 2ffae3b632986d32
 == resigned ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct · 2 hops A3·1E · M shows i ┃
+┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct route · 2 hops A3·1E · M s ┃
 ┃  # Public                        │   you play white                                            │                                         ┃
 ┃  # bristol                       │     ▐▙█▟▌           ▟▖   ▙ █ ▟   ▄█▄     ▟▖    ▗▟▙▖  ▐▙█▟▌  │                                         ┃
 ┃  # hilltop                       │  8   ███           ▐▟█   ▝███▘  ▗▄█▄▖   ▐▟█   ▐▛▜██   ███   │                                         ┃
@@ -318,5 +318,5 @@ styles 7be3fd1e56fc933e
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:32] ▸ MSG  Bob · Bob: played 4... dxc6
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles c496388c63154713
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles e83e56688af86295

@@ -26,7 +26,7 @@ func screenCommand(i int) command {
 
 func commands() []command {
 	cs := []command{
-		{name: "theme", args: "[name]", help: "switch theme, or cycle with no name",
+		{name: "theme", args: "[name]", help: "switch colour theme, or cycle to the next one",
 			run: func(m *Model, a []string) error {
 				if len(a) == 0 {
 					m.cycleTheme()
@@ -41,7 +41,7 @@ func commands() []command {
 				return fmt.Errorf("no theme %q; try %s", a[0], strings.Join(theme.Names(), ", "))
 			},
 			complete: func(*Model) []string { return theme.Names() }},
-		{name: "motion", args: "full|reduced|off", help: "set how much animates",
+		{name: "motion", args: "full|reduced|off", help: "control screen animations",
 			run: func(m *Model, a []string) error {
 				if len(a) == 0 {
 					return fmt.Errorf("motion needs full, reduced or off")
@@ -54,7 +54,7 @@ func commands() []command {
 				return nil
 			},
 			complete: func(*Model) []string { return []string{"full", "reduced", "off"} }},
-		{name: "ticker", args: "on|off", help: "show or hide the packet ticker",
+		{name: "ticker", args: "on|off", help: "show or hide the scrolling radio traffic strip at the bottom",
 			run: func(m *Model, a []string) error {
 				m.tickerOn = len(a) == 0 && !m.tickerOn || len(a) > 0 && a[0] == "on"
 				if m.opt.Config != nil {
@@ -64,7 +64,7 @@ func commands() []command {
 				return nil
 			},
 			complete: func(*Model) []string { return []string{"on", "off"} }},
-		{name: "beacon", args: "on|off", help: "show or hide the rings pulsing around you on the map",
+		{name: "beacon", args: "on|off", help: "show or hide the pulsing rings around your location on the map",
 			run: func(m *Model, a []string) error {
 				m.beaconOn = len(a) == 0 && !m.beaconOn || len(a) > 0 && a[0] == "on"
 				if m.opt.Config != nil {
@@ -74,7 +74,7 @@ func commands() []command {
 				return nil
 			},
 			complete: func(*Model) []string { return []string{"on", "off"} }},
-		{name: "mouse", args: "on|off", help: "let clicks pick screens and panes, or leave the mouse to the terminal for selecting text",
+		{name: "mouse", args: "on|off", help: "turn mouse clicks on or off (turning off lets you highlight and copy text normally)",
 			run: func(m *Model, a []string) error {
 				m.mouseOn = len(a) == 0 && !m.mouseOn || len(a) > 0 && a[0] == "on"
 				if m.opt.Config != nil {
@@ -85,7 +85,7 @@ func commands() []command {
 			},
 			complete: func(*Model) []string { return []string{"on", "off"} }},
 		{name: "close", help: "close the focused pane", run: func(m *Model, _ []string) error { return m.closePane() }},
-		{name: "frames", help: "show or hide the protocol frames pane", run: func(m *Model, _ []string) error { m.debug = !m.debug; return nil }},
+		{name: "frames", help: "show or hide the raw radio log (for troubleshooting)", run: func(m *Model, _ []string) error { m.debug = !m.debug; return nil }},
 		{name: "help", help: "list keys and commands", run: func(m *Model, _ []string) error { m.help = true; return nil }},
 		{name: "version", help: "show which version of meshcore-tui this is", run: func(m *Model, _ []string) error {
 			v := m.opt.Version
@@ -339,17 +339,17 @@ func (m *Model) helpLines() []string {
 		lines = append(lines, key("1-7", "switch screen"), key("tab shift+tab", "next screen · previous screen"),
 			key("M", "open the map; on a packet, message or contact, its path"))
 	}
-	lines = append(lines, key(": ctrl+k", "command palette; type any name to go there"), key("?", "this help: j k scroll, esc closes"))
+	lines = append(lines, key(": ctrl+k", "quick jump & commands: type any screen, chat, contact, theme or command"), key("?", "this help screen (j k scroll, esc closes)"))
 	if !m.repeaterMode() {
-		lines = append(lines, key("ctrl+f", "search every conversation"))
+		lines = append(lines, key("ctrl+f", "search across all conversations"))
 	}
 	lines = append(lines,
-		key("T", "next theme"), key("v", "cycle motion: full, reduced, off"), key("F12", "protocol frames; :frames too"),
-		key("q", "quit; asks first if a message or a settings change isn't sent yet"), key("ctrl+c", "quit, always"),
-		key("click", "a screen's name in the tab bar goes to it; a click in a pane focuses it; the wheel scrolls"), "",
-		th.Fg(th.Muted, true).Render("TEXT FIELDS"),
-		key("enter esc", "commit · cancel"), key("←→ home end", "move the cursor; ctrl+←→ or alt+b alt+f by word"),
-		key("ctrl+w", "delete a word; alt+backspace too"), key("ctrl+u ctrl+k", "delete to the start · to the end"), "")
+		key("T", "switch to the next colour theme"), key("v", "cycle animations: full, reduced, off"), key("F12", "show or hide the raw radio log (:frames too)"),
+		key("q", "quit (asks first if you have an unsent message or unsaved settings)"), key("ctrl+c", "quit immediately"),
+		key("click", "click a tab name to switch screens, click a pane to focus it, scroll with the wheel"), "",
+		th.Fg(th.Muted, true).Render("TEXT BOXES"),
+		key("enter esc", "confirm · cancel"), key("←→ home end", "move cursor (ctrl+←→ or alt+b alt+f moves by word)"),
+		key("ctrl+w", "delete previous word (alt+backspace too)"), key("ctrl+u ctrl+k", "clear to start · clear to end"), "")
 	if !m.repeaterMode() {
 		lines = append(lines, th.Fg(th.Muted, true).Render("PANES"),
 			key("ctrl+w v", "split right"), key("ctrl+w s", "split down"), key("ctrl+w ←↑↓→", "move between panes; h j k l and w too"),
@@ -458,7 +458,7 @@ func msgCommand() command {
 }
 
 func traceCommand() command {
-	return command{name: "trace", args: "<contact>", help: "trace the route to a contact, showing signal at each hop",
+	return command{name: "trace", args: "<contact>", help: "test the route to a contact and show signal quality at each hop",
 		run: func(m *Model, a []string) error {
 			if m.chat == nil || len(a) == 0 {
 				return fmt.Errorf("trace needs a contact")

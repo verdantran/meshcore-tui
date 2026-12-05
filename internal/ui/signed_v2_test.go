@@ -76,7 +76,7 @@ func TestSignedV2(t *testing.T) {
 	h.clk.t = h.clk.t.Add(time.Minute)
 	ts = h.say(idx, "Zed", "send money")
 	h.datagram(idx, thief.datagramV2(zedRadio.pub, "#bristol", ts, "send money"))
-	if m := h.lastMessage(); m.Sig != store.SigValid || [32]byte(m.SigKey) != thief.pub || !strings.Contains(h.screen(), "⚠ not Zed's key") {
+	if m := h.lastMessage(); m.Sig != store.SigValid || [32]byte(m.SigKey) != thief.pub || !strings.Contains(h.screen(), "⚠ not Zed's trusted key") {
 		t.Fatalf("thief's key = %+v\n%s", m, h.screen())
 	}
 
@@ -84,7 +84,7 @@ func TestSignedV2(t *testing.T) {
 	h.clk.t = h.clk.t.Add(time.Minute)
 	ts = h.say(idx, "Zed", "radio says hi")
 	h.datagram(idx, zedRadio.datagram("#bristol", ts, "radio says hi"))
-	if m := h.lastMessage(); m.Sig != store.SigRadioOnly || !strings.Contains(h.screen(), "radio-only") {
+	if m := h.lastMessage(); m.Sig != store.SigRadioOnly || !strings.Contains(h.screen(), "signed by radio only") {
 		t.Fatalf("v1 from a v2 radio = %+v\n%s", m.Sig, h.screen())
 	}
 
@@ -98,7 +98,7 @@ func TestSignedV2(t *testing.T) {
 	h.clk.t = h.clk.t.Add(time.Minute)
 	ts = h.say(idx, "Zed", "after revoking")
 	h.datagram(idx, zedKey.datagramV2(zedRadio.pub, "#bristol", ts, "after revoking"))
-	if m := h.lastMessage(); m.Sig != store.SigRevoked || !strings.Contains(h.screen(), "revoked key") {
+	if m := h.lastMessage(); m.Sig != store.SigRevoked || !strings.Contains(h.screen(), "cancelled key") {
 		t.Fatalf("revoked = %+v\n%s", m.Sig, h.screen())
 	}
 }

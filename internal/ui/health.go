@@ -202,13 +202,13 @@ func (m *Model) pollWatched() tea.Cmd {
 	}
 	if pw, ok := m.opt.Keychain.Get(due.Key); ok {
 		if safe, why := m.savedPasswordsOK(); !safe {
-			m.adm.noPassword[due.Key] = "Its saved password isn't sent, so the watch can't log in to poll it: " + why + "."
+			m.adm.noPassword[due.Key] = "Its saved password isn't sent, so background watching can't sign in: " + why + "."
 			return nil
 		}
 		delete(m.adm.noPassword, due.Key)
 		return m.backgroundJob(m.admin.Login(due, pw, m.now))
 	}
-	m.adm.noPassword[due.Key] = "Its password isn't saved, so the watch can't log in to poll it. Log in with ctrl+s ticked to save it."
+	m.adm.noPassword[due.Key] = "Its password isn't saved, so background watching can't sign in. Sign in with ctrl+s ticked to save it."
 	return nil
 }
 
@@ -243,13 +243,13 @@ func (m *Model) healthKey(s string, ct radio.Contact, sess *admin.Session) (tea.
 			m.fail("HISTORY  there's none kept for " + ct.Name)
 			return nil, true
 		}
-		m.ask("clear every status poll kept for "+ct.Name+"? the node isn't touched", "clear", func() tea.Cmd {
+		m.ask("Clear all saved health history for "+ct.Name+"? The node itself isn't affected", "clear", func() tea.Cmd {
 			m.clearHistory(ct)
 			return nil
 		})
 	case "u":
 		if sess.State != admin.LoggedIn {
-			m.fail("POLL  log in to " + ct.Name + " first, with enter")
+			m.fail("POLL  sign in to " + ct.Name + " first (press enter)")
 			return nil, true
 		}
 		return m.startJob(m.admin.RequestStatus(ct, m.now)), true
@@ -363,7 +363,7 @@ func (m *Model) healthLines(ct radio.Contact, sess *admin.Session, w, rows int) 
 
 	state := th.Fg(th.Green, true).Render("◉ WATCHED") + th.Fg(th.Dim, false).Render(fmt.Sprintf(" · polled every %s", every(m.watchEvery())))
 	if !m.watched(ct.Key) {
-		state = th.Fg(th.Muted, true).Render("○ NOT WATCHED") + th.Fg(th.Dim, false).Render(fmt.Sprintf(" · w polls it every %s and keeps what it says", every(m.watchEvery())))
+		state = th.Fg(th.Muted, true).Render("○ NOT WATCHED") + th.Fg(th.Dim, false).Render(fmt.Sprintf(" · press w to check it every %s and keep a history", every(m.watchEvery())))
 	}
 	if hist := m.historyOf(ct.Key); len(hist) > 0 {
 		state += th.Fg(th.Dim, false).Render(" · last poll " + ago(m.now.Sub(hist[len(hist)-1].At)))
@@ -385,9 +385,9 @@ func (m *Model) healthLines(ct radio.Contact, sess *admin.Session, w, rows int) 
 		if a.week {
 			window = "7 days"
 		}
-		msg := "No polls kept from the last " + window + ". Rates need two polls in a row, so the first shows after the second poll."
+		msg := "No checks saved in the last " + window + ". Charts appear after two checks in a row."
 		if !m.watched(ct.Key) {
-			msg = "Nothing kept for it yet. Watch it with w, and each poll is kept here, even after you quit."
+			msg = "No history saved yet. Press w to watch this node — its health is saved even after you quit."
 		}
 		return append(out, th.Fg(th.Dim, false).Render(clip(msg, w)))
 	}

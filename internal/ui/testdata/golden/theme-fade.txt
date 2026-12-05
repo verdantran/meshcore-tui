@@ -2,11 +2,11 @@
 ░▒▓█
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ [PENDING] Message history isn't available: the store couldn't be opened.                         ┃
+┃ [UNAVAILABLE] Message history isn't available because the local history database couldn't be ope ┃
 ┃                                                                                                  ┃
-┃ SYSTEM LOG                                                                                       ┃
-┃ [10:03:00] ▸ LINK ESTABLISHED  MeshCore-k4 · Heltec V4                                           ┃
-┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for                 ┃
+┃ EVENT LOG                                                                                        ┃
+┃ [10:03:00] ▸ CONNECTED  MeshCore-k4 · Heltec V4                                                  ┃
+┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved password ┃
 ┃ [10:03:02] ▸ THEME  dusk                                                                         ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -28,17 +28,17 @@
  0 packets heard · 47 contacts · 3 channels · theme dusk · motion full
  [10:03:02] ▸ █
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles c4a367249989e109
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 4faf34052c3e3761
 == 210ms ==
- MeshCor#*▟/  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ░▒▓█
+ MeshCor#*▟/  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● C░▒▓█
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ [PENDING] Message history isn't available: the store couldn't be opened.                         ┃
+┃ [UNAVAILABLE] Message history isn't available because the local history database couldn't be ope ┃
 ┃                                                                                                  ┃
-┃ SYSTEM LOG                                                                                       ┃
-┃ [10:03:00] ▸ LINK ESTABLISHED  MeshCore-k4 · Heltec V4                                           ┃
-┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for                 ┃
+┃ EVENT LOG                                                                                        ┃
+┃ [10:03:00] ▸ CONNECTED  MeshCore-k4 · Heltec V4                                                  ┃
+┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved password ┃
 ┃ [10:03:02] ▸ THEME  dusk                                                                         ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -60,17 +60,17 @@ styles c4a367249989e109
  0 packets heard · 47 contacts · 3 channels · theme dusk · motion full
  [10:03:02] ▸ THEME  dusk
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 48d9b280ce4d2ff0
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 3bda35600771534d
 == 420ms ==
- MeshCore-k5  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k5  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ [PENDING] Message history isn't available: the store couldn't be opened.                         ┃
+┃ [UNAVAILABLE] Message history isn't available because the local history database couldn't be ope ┃
 ┃                                                                                                  ┃
-┃ SYSTEM LOG                                                                                       ┃
-┃ [10:03:00] ▸ LINK ESTABLISHED  MeshCore-k4 · Heltec V4                                           ┃
-┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for                 ┃
+┃ EVENT LOG                                                                                        ┃
+┃ [10:03:00] ▸ CONNECTED  MeshCore-k4 · Heltec V4                                                  ┃
+┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved password ┃
 ┃ [10:03:02] ▸ THEME  dusk                                                                         ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -92,5 +92,5 @@ styles 48d9b280ce4d2ff0
  0 packets heard · 47 contacts · 3 channels · theme dusk · motion full
  [10:03:02] ▸ THEME  dusk
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 0cea76b76661905c
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles e38d6fabe514277a

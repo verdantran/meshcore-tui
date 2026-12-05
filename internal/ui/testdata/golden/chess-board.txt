@@ -1,8 +1,8 @@
 == board and chat ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct · 2 hops A3·1E · M shows i ┃
+┃ CHANNELS                         │ ▌♟ CHESS · Bob                                              │ ▌Bob  direct route · 2 hops A3·1E · M s ┃
 ┃  # Public                        │   you play white                                            │                                         ┃
 ┃  # bristol                       │     ▐▙█▟▌           ▟▖   ▙ █ ▟   ▄█▄     ▟▖    ▗▟▙▖  ▐▙█▟▌  │                                         ┃
 ┃  # hilltop                       │  8   ███           ▐▟█   ▝███▘  ▗▄█▄▖   ▐▟█   ▐▛▜██   ███   │                                         ┃
@@ -42,10 +42,10 @@
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:02] ▸ MSG  Bob · Bob: offers a draw
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles 1f2cce8029a37625
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles c0c9a46384a1c6df
 == board alone ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ CHANNELS                         │ ▌♟ CHESS · Bob                                                                                        ┃
@@ -88,10 +88,10 @@ styles 1f2cce8029a37625
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:02] ▸ MSG  Bob · Bob: offers a draw
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles 10a41d2a2be18b9c
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles 7b61fe987c853263
 == from black's side ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                     ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85% · SIM simulated radio                  ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ CHANNELS                         │ ▌♟ CHESS · Bob                                                                                        ┃
@@ -134,10 +134,10 @@ styles 10a41d2a2be18b9c
  0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:02] ▸ MSG  Bob · Bob: offers a draw
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames · q quit
-styles 547582b1a9ac7d6b
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw log · q quit
+styles 29bc41c5e392e7e4
 == ascii ==
- MeshCore-k4  RX o  TX o  Heltec V4 . fw v1.18.0 . 869.618 SF8 BW62.5 . 4.02V ####.| 85% . SIM simulated radio                     o LINKED
+ MeshCore-k4  RX o  TX o  Heltec V4 . fw v1.18.0 . 869.618 SF8 BW62.5 . 4.02V ####.| 85% . SIM simulated radio                  o CONNECTED
  1 CHATS / 2 CONTACTS / 3 MAP / 4 PACKETS / 5 ADMIN / 6 DEVICE / 7 STATS
 +-|CHATS ----------------------------------------------------------------------------------------------------------------------------------+
 | CHANNELS                         | |p CHESS . Bob                                                                                        |
@@ -180,5 +180,5 @@ styles 547582b1a9ac7d6b
  0 packets heard . 15 contacts . 3 channels . theme neon . motion full
  [10:00:02] > MSG  Bob . Bob: offers a draw
 
- 1-7 screens . ctrl+w panes . : command . ? help . ctrl+f search . T theme . v motion . F12 frames . q quit
-styles 1fa34f836f29e6f6
+ 1-7 screens . ctrl+w panes . : go/command . ? help . ctrl+f search . T theme . v motion . F12 raw log . q quit
+styles 633533f896a3bf4d

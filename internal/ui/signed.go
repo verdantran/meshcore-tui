@@ -119,7 +119,7 @@ func (m *Model) forgetSigs(idx int) {
 func (m *Model) toggleChannelSigning() {
 	cur, ok := m.selectedConvo()
 	if !ok || cur.Kind != chat.KindChannel {
-		m.fail("SIGNING  only channel messages are signed; direct messages are already encrypted to one person")
+		m.fail("SIGNING  only channel messages are signed; direct messages are already private to one person")
 		return
 	}
 	if err := m.canSign(); err != nil && !m.signedChannel(cur.Convo) {
@@ -139,7 +139,7 @@ func (m *Model) toggleChannelSigning() {
 	on := !m.signedChannel(cur.Convo)
 	cfg.SetSigning(ch.Secret, on)
 	if on {
-		m.addLog(m.now, "SIGNING ON  "+cur.Title+": your messages here are signed, which sends each as two packets", radio.ToneOK)
+		m.addLog(m.now, "SIGNING ON  "+cur.Title+": your messages here are signed (each message sends an extra signature packet)", radio.ToneOK)
 	} else {
 		m.addLog(m.now, "SIGNING OFF  "+cur.Title, radio.ToneInfo)
 	}
@@ -264,7 +264,7 @@ func (m *Model) signedSendV2Cmd(s chat.Send, channel string, priv ed25519.Privat
 				err = signer.SendChannelData(ctx, s.Idx, signing.DataType, signing.Binding{Key: pub, TS: bindTS, Sig: rsig}.Bytes())
 			}
 			if err != nil {
-				return sendResultMsg{send: s, err: fmt.Errorf("the radio didn't vouch for the signing key: %w", err)}
+				return sendResultMsg{send: s, err: fmt.Errorf("your radio couldn't vouch for the signing key: %w", err)}
 			}
 		}
 		ts, err := signer.SendChannelAt(ctx, s.Idx, s.Text)
@@ -302,7 +302,7 @@ func (m *Model) signedSent(r signedSentMsg) tea.Cmd {
 		m.chats.bindSent[r.send.Idx] = m.now.Add(bindEvery)
 	}
 	if r.signErr != nil {
-		m.addLog(m.now, "SENT UNSIGNED  the message went, but its signature didn't: "+radio.Explain(r.signErr), radio.ToneWarn)
+		m.addLog(m.now, "SENT UNSIGNED  your message was sent, but its signature couldn't be sent: "+radio.Explain(r.signErr), radio.ToneWarn)
 		return cmd
 	}
 	if err := m.chat.SetSig(r.send.ID, store.SigValid, r.key); err != nil {
@@ -322,7 +322,7 @@ func (m *Model) pins() map[string]store.Pin {
 		for _, n := range slices.Sorted(maps.Keys(p)) {
 			k := p[n].Key
 			if p[n].Clash {
-				m.addLog(m.now, fmt.Sprintf("PIN CONFLICT  two pins read as %s, with different keys: kept the newer, to key %s", n, radio.KeyHex(k[:4])), radio.ToneWarn)
+				m.addLog(m.now, fmt.Sprintf("TRUST CONFLICT  two trusted entries match %s with different keys: kept the newer one (key %s)", n, radio.KeyHex(k[:4])), radio.ToneWarn)
 			}
 		}
 		m.chats.pins = p
@@ -333,20 +333,20 @@ func (m *Model) pins() map[string]store.Pin {
 
 func (m *Model) pin(name string, key [32]byte) {
 	if err := m.chat.Pin(name, key, m.now); err != nil {
-		m.fail("PIN  " + err.Error())
+		m.fail("TRUST  " + err.Error())
 		return
 	}
 	m.chats.pins = nil
-	m.addLog(m.now, fmt.Sprintf("PINNED  %s to key %s: their signed messages show ✓, and anyone else's under that name is flagged", name, radio.KeyHex(key[:4])), radio.ToneOK)
+	m.addLog(m.now, fmt.Sprintf("TRUSTED  %s (key %s): their signed messages show ✓ verified, and impostors under that name are flagged", name, radio.KeyHex(key[:4])), radio.ToneOK)
 }
 
 func (m *Model) unpin(name string) {
 	if err := m.chat.Unpin(name); err != nil {
-		m.fail("PIN  " + err.Error())
+		m.fail("TRUST  " + err.Error())
 		return
 	}
 	m.chats.pins = nil
-	m.addLog(m.now, "UNPINNED  "+name, radio.ToneInfo)
+	m.addLog(m.now, "UNTRUSTED  "+name, radio.ToneInfo)
 }
 
 // knownKeys are full public keys we could check a signature with: us, contacts, nodes heard, and pins.
@@ -522,7 +522,7 @@ func (m *Model) onKeyData(data []byte) bool {
 			m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
 		}
 		m.chats.sigKeys = nil
-		m.addLog(m.now, fmt.Sprintf("SIGNING KEY REVOKED  key %s: its holder says it's no longer to be trusted", radio.KeyHex(r.Key[:4])), radio.ToneWarn)
+		m.addLog(m.now, fmt.Sprintf("KEY CANCELLED  key %s: its owner marked it as no longer trusted", radio.KeyHex(r.Key[:4])), radio.ToneWarn)
 		return true
 	}
 	return false
@@ -620,15 +620,15 @@ func (m *Model) applySig(p *pendingSig) {
 	m.setSig(best, p.idx, p.d.TS, sig, key)
 	switch {
 	case sig == store.SigBad:
-		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s has a signature that doesn't match it", best.Sender, name), radio.ToneFail)
+		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s has an invalid signature", best.Sender, name), radio.ToneFail)
 	case sig == store.SigStale:
-		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s is an old one sent again", best.Sender, name), radio.ToneFail)
+		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s reuses an old signature", best.Sender, name), radio.ToneFail)
 	case sig == store.SigRadioOnly:
-		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s was signed by their radio alone, not their signing key", best.Sender, name), radio.ToneFail)
+		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s was signed by their radio alone, not their protected signing key", best.Sender, name), radio.ToneFail)
 	case sig == store.SigRevoked:
-		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s was signed with a revoked key", best.Sender, name), radio.ToneFail)
+		m.addLog(m.now, fmt.Sprintf("SIGNATURE  %s's message in %s was signed with a cancelled key", best.Sender, name), radio.ToneFail)
 	case sig == store.SigValid && m.pinnedOther(best.Sender, key):
-		m.addLog(m.now, fmt.Sprintf("SIGNATURE  a message as %s in %s was signed by a different key from theirs", best.Sender, name), radio.ToneFail)
+		m.addLog(m.now, fmt.Sprintf("SIGNATURE  a message claiming to be %s in %s didn't match their trusted key", best.Sender, name), radio.ToneFail)
 	}
 	m.chatsChanged(best.Convo)
 }
@@ -820,10 +820,10 @@ func (j judge) verdict(msg store.Message) (string, theme.RGB, bool) {
 	}
 	p, pinned := j.pinOf(msg.Sender)
 	if like, lp, ok := j.lookalike(msg.Sender); !pinned && ok && !(msg.Sig == store.SigValid && bytes.Equal(lp.Key[:], msg.SigKey)) {
-		return "⚠ looks like " + like, th.Red, true
+		return "⚠ name looks like " + like, th.Red, true
 	}
 	if len(msg.Author) == 4 && pinned && !bytes.HasPrefix(p.Key[:], msg.Author) {
-		return "⚠ not " + msg.Sender + "'s key", th.Red, true
+		return "⚠ not " + msg.Sender + "'s trusted key", th.Red, true
 	}
 	switch msg.Sig {
 	case store.SigValid:
@@ -835,27 +835,27 @@ func (j judge) verdict(msg store.Message) (string, theme.RGB, bool) {
 			if other := j.namesake(msg.Sender, msg.SigKey); other != "" {
 				return "⚠ another " + other + " has a different key", th.Red, true
 			}
-			return "signed · not pinned", th.Yellow, false
+			return "signed (not yet trusted)", th.Yellow, false
 		case bytes.Equal(p.Key[:], msg.SigKey):
-			return "✓ signed", th.Green, true
+			return "✓ verified", th.Green, true
 		}
-		return "⚠ not " + msg.Sender + "'s key", th.Red, true
+		return "⚠ not " + msg.Sender + "'s trusted key", th.Red, true
 	case store.SigBad:
-		return "⚠ bad signature", th.Red, true
+		return "⚠ invalid signature", th.Red, true
 	case store.SigUnknown:
 		if pinned {
-			return "⚠ not " + msg.Sender + "'s key", th.Red, true
+			return "⚠ not " + msg.Sender + "'s trusted key", th.Red, true
 		}
-		return "signed by an unknown key", th.Yellow, false
+		return "signed (unknown sender key)", th.Yellow, false
 	case store.SigStale:
-		return "⚠ old signature", th.Red, true
+		return "⚠ repeated old signature", th.Red, true
 	case store.SigRadioOnly:
-		return "⚠ radio-only signature", th.Red, true
+		return "⚠ signed by radio only", th.Red, true
 	case store.SigRevoked:
-		return "⚠ revoked key", th.Red, true
+		return "⚠ cancelled key", th.Red, true
 	}
 	if pinned && msg.Convo.IsChannel() && msg.RecvAt.After(p.At) && j.now.Sub(msg.RecvAt) > sigWait {
-		return "⚠ unsigned · " + msg.Sender + " usually signs", th.Red, true
+		return "⚠ not signed · " + msg.Sender + " usually signs", th.Red, true
 	}
 	return "", th.Text, false
 }
@@ -869,7 +869,7 @@ func (m *Model) signatureSummary(dec packets.Decoded) string {
 	ch, found := m.packetChannel(dec)
 	msg, ok := m.chats.signedMsgs[sigKey(ch.Idx, d.TS)]
 	if !found || !ok {
-		return fmt.Sprintf("%s · signature by key %s, for a message not heard", dec.Channel, radio.KeyHex(d.KeyID[:4]))
+		return fmt.Sprintf("%s · signature from key %s (message wasn't received)", dec.Channel, radio.KeyHex(d.KeyID[:4]))
 	}
 	verdict, _, _ := m.sigVerdict(msg)
 	return fmt.Sprintf("%s · signature for %s: %s · %s", dec.Channel, msg.Sender, msg.Text, verdict)
@@ -884,9 +884,9 @@ func (m *Model) roomAuthor(msg store.Message) string {
 		return out
 	}
 	hex := radio.KeyHex(msg.Author)
-	out += th.Paint(th.Dim, false, " · key "+hex)
+	out += th.Paint(th.Dim, false, " · ID "+hex)
 	if n := m.names().shared[[4]byte(msg.Author)]; n > 1 {
-		out += th.Paint(th.Dim, false, " · ") + th.Paint(th.Red, true, fmt.Sprintf("⚠ %d keys start %s", n, hex))
+		out += th.Paint(th.Dim, false, " · ") + th.Paint(th.Red, true, fmt.Sprintf("⚠ %d radios share ID %s", n, hex))
 	}
 	return out
 }
@@ -905,7 +905,7 @@ func (j judge) keyOwner(key []byte) string {
 // separate key, since that's what an impersonator would want you to do.
 func (m *Model) pinPicked(msg store.Message) {
 	if msg.Sig != store.SigValid || len(msg.SigKey) != 32 || msg.Out {
-		m.fail("PIN  only a message with a valid signature can pin its key")
+		m.fail("TRUST  only a message with a valid signature can be trusted")
 		return
 	}
 	key := [32]byte(msg.SigKey)
@@ -915,23 +915,23 @@ func (m *Model) pinPicked(msg store.Message) {
 	case pinned && bytes.Equal(p.Key[:], msg.SigKey):
 		m.unpin(msg.Sender)
 	case pinned:
-		m.ask(msg.Sender+" is pinned to a different key: replace it, if you're sure this one is really theirs?", "replace", func() tea.Cmd {
+		m.ask(msg.Sender+" already has a different trusted key. Replace it only if you're sure this is really them?", "replace", func() tea.Cmd {
 			m.pin(msg.Sender, key)
 			return nil
 		})
 	case m.keyOwner(msg.SigKey) != "" && m.names().canonical(m.keyOwner(msg.SigKey)) != m.names().canonical(msg.Sender):
 		owner := m.keyOwner(msg.SigKey)
-		m.ask("that key is "+owner+"'s: pin it to "+msg.Sender+" anyway, letting them post as "+msg.Sender+"?", "pin", func() tea.Cmd {
+		m.ask("That key belongs to "+owner+". Trust it for "+msg.Sender+" anyway (letting them post as "+msg.Sender+")?", "trust", func() tea.Cmd {
 			m.pin(msg.Sender, key)
 			return nil
 		})
 	case looks:
-		m.ask(msg.Sender+" looks like "+like+", who is pinned: pin this key to "+msg.Sender+" as well?", "pin", func() tea.Cmd {
+		m.ask(msg.Sender+" looks like "+like+", who you already trust. Trust this key for "+msg.Sender+" as well?", "trust", func() tea.Cmd {
 			m.pin(msg.Sender, key)
 			return nil
 		})
 	case m.namesake(msg.Sender, msg.SigKey) != "":
-		m.ask("another "+m.namesake(msg.Sender, msg.SigKey)+" has a different key: pin this one, if you're sure it's theirs?", "pin", func() tea.Cmd {
+		m.ask("Another "+m.namesake(msg.Sender, msg.SigKey)+" has a different key. Trust this one if you're sure it's really them?", "trust", func() tea.Cmd {
 			m.pin(msg.Sender, key)
 			return nil
 		})

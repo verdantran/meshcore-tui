@@ -155,11 +155,11 @@ func (c *connectModel) rescan() {
 		}
 	}
 	if c.mode == ModeRepeater {
-		c.items = append(c.items, Target{Kind: "SIM", Addr: "demo", Detail: "simulated repeater on its USB console", Mode: ModeRepeater})
+		c.items = append(c.items, Target{Kind: "SIM", Addr: "demo", Detail: "demo repeater · try managing a repeater without one", Mode: ModeRepeater})
 	} else {
 		c.items = append(c.items,
-			Target{Kind: "TCP", Detail: "WiFi companion · enter host[:port]"},
-			Target{Kind: "SIM", Addr: "demo", Detail: "simulated radio on a Bristol mesh"},
+			Target{Kind: "TCP", Detail: "WiFi radio · enter its IP address or host name"},
+			Target{Kind: "SIM", Addr: "demo", Detail: "demo mode · try the app with a simulated network"},
 		)
 	}
 	c.sel = min(c.sel, len(c.items)-1)
@@ -218,7 +218,7 @@ func (m *Model) renderConnect() []string {
 		kind := fmt.Sprintf("%-3s", t.Kind)
 		addr := t.Addr
 		if t.Kind == "TCP" {
-			addr = "host:port"
+			addr = "IP address or host"
 			if c.editing && i == c.sel {
 				addr = c.input.before() + "█" + c.input.text[c.input.pos:]
 				if r := []rune(addr); len(r) > 22 {
@@ -251,7 +251,7 @@ func (m *Model) renderConnect() []string {
 	}
 	hs = append(hs, hint{"m", "mode"}, hint{"x", "forget"}, hint{"r", "rescan"}, hint{"T", "theme"}, hint{"q", "quit"})
 	if c.editing {
-		hs = []hint{{"", "type a host"}, {"enter", "connect"}, {"esc", "cancel"}}
+		hs = []hint{{"", "type address (e.g. 192.168.1.40)"}, {"enter", "connect"}, {"esc", "cancel"}}
 	}
 	if m.asking != nil {
 		body = append(body, truncate(m.askLine(), inner))
@@ -260,15 +260,15 @@ func (m *Model) renderConnect() []string {
 			body = append(body, th.Fg(th.Dim, false).Render(truncate(l, inner)))
 		}
 	}
-	box := m.panel("SELECT LINK", body, width, len(body)+2, th.Magenta, true)
+	box := m.panel("CONNECT TO A RADIO", body, width, len(body)+2, th.Magenta, true)
 	block := append(m.logo(c.openedAt), "")
 	block = append(block, box...)
 	return centre(block, m.w, m.h)
 }
 
 var modeHelp = map[string]string{
-	"":           "message, map and watch the mesh through your own radio",
-	ModeRepeater: "manage a repeater or room server plugged in by USB, through its own console",
+	"":           "chat, view the map and inspect traffic using your own radio",
+	ModeRepeater: "manage a repeater or room server plugged straight into USB",
 }
 
 // modeSwitch shows the two modes with the chosen one lit; a new choice decodes into place.

@@ -1,8 +1,8 @@
 == 100 wide ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Public  channel · flood                                              ┃
+┃ CHANNELS                 │ ▌Public  channel · sent to everyone in range                          ┃
 ┃ ▌ # Public               │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -20,12 +20,12 @@
 ┏━ GO ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓n add channel · → pick a message   ┃
 ┃  Alice                                              contact  ┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ┃▌ add a channel                                      channel  ┃ full
-┃  channel                                            command  ┃rds are asked for
+┃  channel                                            command  ┃ked before sending saved passwords
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2/3 ━┛
  mc▸ al   ↑↓ choose · enter go · tab complete · esc close
-styles bc78a16716769953
+styles d5ba8f7261796dae
 == 40 wide ==
- MeshCore-k4  RX ●  TX ●       ● LINKED
+ MeshCore-k4  RX ●  TX ●    ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKET
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ CHANNELS             │ ▌Public  chan ┃
@@ -49,4 +49,4 @@ styles bc78a16716769953
 ┃  channel                    command  ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2/3 ━┛
  mc▸ al   ↑↓ choose · enter go · tab c…
-styles 41ab2cb9ce58563c
+styles 63bfce7428ceec64

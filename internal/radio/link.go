@@ -172,10 +172,18 @@ func (l *Link) pump() {
 		l.pending, l.light, l.dropped, l.lostMsgs = nil, 0, 0, 0
 		l.pendMu.Unlock()
 		if lost > 0 {
-			batch = append(batch, Log{At: time.Now(), Text: fmt.Sprintf("DROPPED  %d messages while the screen was busy", lost), Tone: ToneFail})
+			noun := "messages"
+			if lost == 1 {
+				noun = "message"
+			}
+			batch = append(batch, Log{At: time.Now(), Text: fmt.Sprintf("DROPPED  %d %s while the screen was busy", lost, noun), Tone: ToneFail})
 		}
 		if dropped > 0 {
-			batch = append(batch, Log{At: time.Now(), Text: fmt.Sprintf("DROPPED  %d events while the screen was busy", dropped), Tone: ToneWarn})
+			noun := "events"
+			if dropped == 1 {
+				noun = "event"
+			}
+			batch = append(batch, Log{At: time.Now(), Text: fmt.Sprintf("DROPPED  %d %s while the screen was busy", dropped, noun), Tone: ToneWarn})
 		}
 		for _, e := range batch {
 			select {
@@ -251,7 +259,7 @@ func (l *Link) sync(ctx context.Context) {
 		return s, err
 	}, func(s companion.SelfInfoResponse) string { return s.Name })
 	if !ok {
-		err := errors.New("the radio didn't answer APP_START; is this companion firmware?")
+		err := errors.New("the radio didn't respond; check that it's running MeshCore companion software")
 		if errors.As(helloErr, new(writeError)) {
 			// It never got there, as when Bluetooth refuses the write: say why, with what to do about it.
 			err = fmt.Errorf("couldn't reach the radio: %w", helloErr)
@@ -280,9 +288,9 @@ func (l *Link) sync(ctx context.Context) {
 		return fmt.Sprintf("%d synced", len(cs))
 	})
 	l.slots.Store(int32(dev.MaxChannels))
-	channels, _ := run(l, ctx, "channels", "CHANNELS", l.Channels, func(cs []Channel) string { return fmt.Sprintf("%d configured", len(cs)) })
-	waiting, _ := runList(l, ctx, "queue", "QUEUE", c.GetWaitingMessages, func(ms []client.WaitingMessage) string {
-		return fmt.Sprintf("%d received", len(ms))
+	channels, _ := run(l, ctx, "channels", "CHANNELS", l.Channels, func(cs []Channel) string { return fmt.Sprintf("%d saved", len(cs)) })
+	waiting, _ := runList(l, ctx, "queue", "MESSAGES", c.GetWaitingMessages, func(ms []client.WaitingMessage) string {
+		return fmt.Sprintf("%d waiting", len(ms))
 	})
 	batt, _ := run(l, ctx, "power", "POWER", c.GetBattAndStorage, func(b companion.BattAndStorageResponse) string {
 		return fmt.Sprintf("%.2f V · %d%%", float64(b.BatteryMilliVolts)/1000, Battery{b.BatteryMilliVolts}.Percent())
@@ -378,7 +386,7 @@ func (l *Link) fetchLoop(ctx context.Context) {
 				break
 			}
 			if try == fetchTries {
-				l.emit(Log{At: time.Now(), Text: "COULDN'T FETCH MESSAGES  " + Explain(err) + "; they wait on the radio until the next try", Tone: ToneWarn})
+				l.emit(Log{At: time.Now(), Text: "COULDN'T FETCH MESSAGES  " + Explain(err) + "; they stay safely on the radio until the next try", Tone: ToneWarn})
 				break
 			}
 			select {
@@ -618,12 +626,12 @@ func (l *Link) registerPushes() {
 	c.OnPush(companion.PushNewAdvert, func(r companion.Response) {
 		if p, ok := r.Data.(companion.PushNewAdvertResponse); ok {
 			l.emit(Heard{Contact: contactFrom(p.PublicKey, p.AdvertName, p.Type, p.Flags, p.OutPathLen, p.OutPath[:], p.LastAdvert, p.AdvertLatitude, p.AdvertLongitude)})
-			l.emit(Log{At: time.Now(), Text: fmt.Sprintf("HEARD  %s [%s], not a contact", untrusted.Line(p.AdvertName), hexPrefix(p.PublicKey[:1]))})
+			l.emit(Log{At: time.Now(), Text: fmt.Sprintf("HEARD  %s [%s] (not in contacts)", untrusted.Line(p.AdvertName), hexPrefix(p.PublicKey[:1]))})
 		}
 	})
 	c.OnPush(companion.PushAdvert, func(r companion.Response) {
 		if p, ok := r.Data.(companion.PushAdvertResponse); ok {
-			l.emit(Log{At: time.Now(), Text: fmt.Sprintf("ADVERT  %s", hexPrefix(p.PublicKey[:6]))})
+			l.emit(Log{At: time.Now(), Text: fmt.Sprintf("ANNOUNCED  %s", hexPrefix(p.PublicKey[:6]))})
 			l.queueRefresh(p.PublicKey)
 		}
 	})
@@ -650,7 +658,7 @@ func (l *Link) registerPushes() {
 	})
 	c.OnPush(companion.PushPathUpdated, func(r companion.Response) {
 		if p, ok := r.Data.(companion.PushPathUpdatedResponse); ok {
-			l.emit(Log{At: time.Now(), Text: fmt.Sprintf("PATH UPDATED  %s", hexPrefix(p.PublicKey[:6]))})
+			l.emit(Log{At: time.Now(), Text: fmt.Sprintf("ROUTE UPDATED  %s", hexPrefix(p.PublicKey[:6]))})
 			l.queueRefresh(p.PublicKey)
 		}
 	})
@@ -850,7 +858,7 @@ func ParseLink(link string) ([]byte, error) {
 	}
 	data, err := hex.DecodeString(strings.TrimPrefix(link, LinkPrefix))
 	if err != nil || len(data) < 32 {
-		return nil, errors.New("the link is damaged or incomplete")
+		return nil, errors.New("that link looks damaged or incomplete")
 	}
 	return data, nil
 }

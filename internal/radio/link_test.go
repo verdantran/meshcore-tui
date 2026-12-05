@@ -75,7 +75,7 @@ func TestConnectSequence(t *testing.T) {
 	if steps["clock"].Detail == "in sync" || !f.clockSet {
 		t.Errorf("a 30 s drift should be synced: %q", steps["clock"].Detail)
 	}
-	if steps["queue"].Detail != "2 received" || steps["channels"].Detail != "2 configured" {
+	if steps["queue"].Detail != "2 waiting" || steps["channels"].Detail != "2 saved" {
 		t.Errorf("queue %q channels %q", steps["queue"].Detail, steps["channels"].Detail)
 	}
 	if frames == 0 || transmits != 0 {
@@ -348,7 +348,7 @@ func TestConnectFailures(t *testing.T) {
 	f2 := newFakeDevice()
 	f2.fail[companion.CmdAppStart] = true
 	l2 := startLink(t, f2)
-	if fatal := next[Fatal](t, l2, nil); !strings.Contains(fatal.Err.Error(), "companion firmware") {
+	if fatal := next[Fatal](t, l2, nil); !strings.Contains(fatal.Err.Error(), "companion software") {
 		t.Errorf("no APP_START answer = %v", fatal.Err)
 	}
 

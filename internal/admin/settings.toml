@@ -12,7 +12,7 @@ label = "Name"
 group = "Identity"
 kind = "text"
 default = "Dundry"
-help = "The name other nodes see in adverts."
+help = "The name other radios see in announcements."
 
 [[setting]]
 key = "lat"
@@ -22,7 +22,7 @@ kind = "float"
 min = -90.0
 max = 90.0
 default = "51.399"
-help = "Shared in adverts. Use 0 to keep the location private."
+help = "Shared in announcements. Use 0 to keep the location private."
 
 [[setting]]
 key = "lon"
@@ -32,15 +32,16 @@ kind = "float"
 min = -180.0
 max = 180.0
 default = "-2.639"
+help = "Shared in announcements. Use 0 to keep the location private."
 
 [[setting]]
 key = "advert.loc"
-label = "Location in adverts"
+label = "Location in announcements"
 group = "Identity"
 kind = "choice"
 options = ["prefs", "share", "none"]
 default = "prefs"
-help = "prefs shares the latitude and longitude set here, share the GPS position, none neither."
+help = "prefs shares the saved latitude and longitude, share sends the live GPS position, none hides location."
 
 [[setting]]
 key = "owner.info"
@@ -48,7 +49,7 @@ label = "Owner info"
 group = "Identity"
 kind = "text"
 default = "Bristol Mesh · ops@example.org"
-help = "Who runs this node. A | starts a new line."
+help = "Contact note for who runs this node. Use | to start a new line."
 
 [[setting]]
 key = "role"
@@ -57,6 +58,7 @@ group = "Identity"
 kind = "text"
 readonly = true
 default = "repeater"
+help = "Whether this node runs as a repeater or a room server."
 
 [[setting]]
 key = "public.key"
@@ -65,6 +67,7 @@ group = "Identity"
 kind = "text"
 readonly = true
 default = ""
+help = "This node's unique public identity key."
 
 [[setting]]
 key = "radio"
@@ -99,21 +102,21 @@ help = "Off, it can't hear weaker signals, and yours may be one of them."
 
 [[setting]]
 key = "radio.fem.rxgain"
-label = "Front-end receive amplifier"
+label = "Receive signal booster"
 group = "Radio"
 kind = "bool"
 dangerous = true
 default = "on"
-help = "Only on boards with an external front-end module. Off, it can't hear weaker signals, and yours may be one of them."
+help = "External receive amplifier (only on boards that have one). Off means it can't hear weaker signals, which may include yours."
 
 [[setting]]
 key = "radio.fem.txgain"
-label = "Front-end transmit amplifier"
+label = "Transmit signal booster"
 group = "Radio"
 kind = "bool"
 dangerous = true
 default = "on"
-help = "Only on boards with an external front-end module. Off, its reach shrinks, and your way in to it may go."
+help = "External transmit amplifier (only on boards that have one). Off shrinks its range, so you may lose contact."
 
 [[setting]]
 key = "repeat"
@@ -123,43 +126,46 @@ kind = "bool"
 roles = ["repeater"]
 dangerous = true
 default = "on"
-help = "Off, it stops passing on other nodes' packets, so every link through it breaks."
+help = "Off stops this repeater from forwarding traffic, breaking any routes that rely on it."
 
 [[setting]]
 key = "path.hash.mode"
-label = "Path hash size"
+label = "Hop ID size"
 group = "Routing"
 kind = "choice"
 options = ["0", "1", "2"]
 dangerous = true
 default = "0"
-help = "0, 1 or 2 for 1-, 2- or 3-byte hashes in advert paths. Older firmware only reads 1-byte hashes, so a larger size can cut the node off from nodes running it."
+help = "0, 1 or 2 for 1-, 2- or 3-byte hop IDs. Older firmware only reads 1-byte IDs, so larger sizes can cut off older radios."
 
 [[setting]]
 key = "loop.detect"
-label = "Flood loop detection"
+label = "Broadcast loop protection"
 group = "Routing"
 kind = "choice"
 options = ["off", "minimal", "moderate", "strict"]
 default = "minimal"
+help = "Stops broadcast packets bouncing in circles between repeaters."
 
 [[setting]]
 key = "txdelay"
-label = "Flood retransmit delay"
+label = "Broadcast relay delay"
 group = "Routing"
 kind = "float"
 min = 0.0
 max = 2.0
 default = "0.5"
+help = "Short pause before forwarding broadcast packets so nearby repeaters don't talk over each other."
 
 [[setting]]
 key = "direct.txdelay"
-label = "Direct retransmit delay"
+label = "Direct relay delay"
 group = "Routing"
 kind = "float"
 min = 0.0
 max = 2.0
 default = "0.2"
+help = "Short pause before forwarding direct-route packets."
 
 [[setting]]
 key = "rxdelay"
@@ -169,17 +175,18 @@ kind = "float"
 min = 0.0
 max = 20.0
 default = "0"
-help = "Experimental."
+help = "Experimental: waits briefly before forwarding weaker copies of a broadcast (0 turns it off)."
 
 [[setting]]
 key = "dutycycle"
-label = "Duty cycle limit"
+label = "Airtime limit (duty cycle)"
 group = "Routing"
 kind = "int"
 min = 1.0
 max = 100.0
 unit = "%"
 default = "50"
+help = "Maximum share of time this node may transmit. Some regions enforce a legal limit."
 
 [[setting]]
 key = "af"
@@ -189,7 +196,7 @@ kind = "float"
 min = 0.0
 max = 9.0
 default = "1"
-help = "Replaced by the duty cycle limit."
+help = "Replaced by the airtime limit (duty cycle)."
 
 [[setting]]
 key = "int.thresh"
@@ -199,6 +206,7 @@ kind = "int"
 min = 0.0
 max = 255.0
 default = "14"
+help = "How strong background radio noise must be before the node treats the channel as busy."
 
 [[setting]]
 key = "cad"
@@ -206,74 +214,80 @@ label = "Listen before transmitting"
 group = "Routing"
 kind = "bool"
 default = "off"
+help = "Checks whether the airwaves are clear before sending."
 
 [[setting]]
 key = "agc.reset.interval"
-label = "AGC reset interval"
+label = "Receiver gain reset interval"
 group = "Routing"
 kind = "int"
 min = 0.0
 max = 1020.0
 unit = "s"
 default = "0"
-help = "Multiples of 4 seconds; 0 turns it off."
+help = "Resets automatic receive gain every N seconds (multiples of 4; 0 turns it off)."
 
 [[setting]]
 key = "multi.acks"
-label = "Multiple acks"
+label = "Extra delivery receipts"
 group = "Routing"
 kind = "choice"
 options = ["0", "1"]
 default = "0"
+help = "Set to 1 to send each delivery receipt twice so fewer messages look undelivered."
 
 [[setting]]
 key = "flood.max"
-label = "Maximum flood hops"
+label = "Maximum broadcast hops"
 group = "Flood"
 kind = "int"
 min = 0.0
 max = 64.0
 dangerous = true
 default = "64"
-help = "Too low and it stops passing on floods, which is how nodes find a way to each other."
+help = "Too low and this node stops forwarding broadcasts, preventing radios from finding each other."
 
 [[setting]]
 key = "flood.max.unscoped"
-label = "Maximum hops without a region"
+label = "Max hops without a region"
 group = "Flood"
 kind = "int"
 min = 0.0
 max = 64.0
 default = "64"
+help = "Maximum hops for broadcasts that don't specify a region."
 
 [[setting]]
 key = "flood.max.advert"
-label = "Maximum advert hops"
+label = "Maximum announcement hops"
 group = "Flood"
 kind = "int"
 min = 0.0
 max = 64.0
 default = "8"
+help = "How many hops this node will forward radio announcements."
 
 [[setting]]
 key = "flood.advert.interval"
-label = "Flood advert interval"
+label = "Mesh announcement interval"
 group = "Flood"
 kind = "int"
 min = 3.0
 max = 168.0
 unit = "h"
 default = "12"
+help = "How often (in hours) this node announces itself across the whole mesh."
 
 [[setting]]
 key = "advert.interval"
-label = "Zero-hop advert interval"
+label = "Nearby announcement interval"
 group = "Flood"
 kind = "int"
 min = 60.0
 max = 240.0
 unit = "min"
 default = "120"
+help = "How often (in minutes) this node announces itself to direct neighbours only."
 
 [[setting]]
 key = "guest.password"
@@ -281,6 +295,7 @@ label = "Guest password"
 group = "Access"
 kind = "password"
 default = ""
+help = "Password for guest access. Leave blank to let guests sign in without a password."
 
 [[setting]]
 key = "ro.password"
@@ -289,7 +304,7 @@ group = "Access"
 kind = "password"
 roles = ["repeater"]
 default = ""
-help = "Logs in with full telemetry but no admin. Leave it empty to turn read-only logins off."
+help = "Lets someone view full status and sensors without admin control. Leave blank to disable."
 
 [[setting]]
 key = "allow.read.only"
@@ -298,6 +313,7 @@ group = "Access"
 kind = "bool"
 roles = ["room"]
 default = "off"
+help = "Lets guests read room posts without being allowed to post."
 
 [[setting]]
 key = "adc.multiplier"
@@ -307,7 +323,7 @@ kind = "float"
 min = 0.0
 max = 10.0
 default = "0"
-help = "0 uses the board's own calibration."
+help = "Fine-tunes the battery voltage reading (0 uses the board's default calibration)."
 
 [[setting]]
 key = "pwrmgt.source"
@@ -316,6 +332,7 @@ group = "Power"
 kind = "text"
 readonly = true
 default = "battery"
+help = "How this node is currently powered (for example battery, USB or solar)."
 
 [[setting]]
 key = "bridge.enabled"
@@ -323,7 +340,7 @@ label = "Bridge"
 group = "Bridge"
 kind = "bool"
 default = "off"
-help = "Only on firmware built with a bridge."
+help = "Links two radios directly via WiFi (ESP-NOW) or cable. Only on firmware built with bridge support."
 
 [[setting]]
 key = "bridge.delay"
@@ -334,6 +351,7 @@ min = 0.0
 max = 10000.0
 unit = "ms"
 default = "500"
+help = "Pause in milliseconds before forwarding a packet across the bridge."
 
 [[setting]]
 key = "bridge.source"
@@ -343,16 +361,17 @@ kind = "choice"
 options = ["logRx", "logTx"]
 write = { logRx = "rx", logTx = "tx" }
 default = "logTx"
-help = "Which packets go over the bridge: those received, or those sent."
+help = "Which packets cross the bridge: those received, or those sent."
 
 [[setting]]
 key = "bridge.channel"
-label = "ESP-NOW channel"
+label = "ESP-NOW WiFi channel"
 group = "Bridge"
 kind = "int"
 min = 1.0
 max = 14.0
 default = "1"
+help = "WiFi channel (1–14) used by a wireless ESP-NOW bridge."
 
 [[setting]]
 key = "bridge.type"
@@ -361,6 +380,7 @@ group = "Bridge"
 kind = "text"
 readonly = true
 default = "espnow"
+help = "Which bridge link this firmware is built with (such as ESP-NOW or serial cable)."
 
 [[setting]]
 key = "bridge.secret"

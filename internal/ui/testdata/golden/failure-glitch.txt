@@ -2,20 +2,14 @@
 ░▒▓█
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
  ┏━╳CHATC ━━━━━━2━━━━━━━━━━━/E━━━━━38━━4━━━░━━#━━#━━━▓━━━━━━2━━━━━━━━━━━━━▓━━━━━━━━━━━F━━━━━━━C━━━▒━
-┃ [PENDING] Message history isn't available: the store couldn't be opened.                         ┃
+┃ [UNAVAILABLE] Message history isn't available because the local history database couldn't be ope ┃
  ┃
-┃ SYSTEM LOG                                                                                       ┃
-┃ [10:03:00] ▸ LINK ESTABLISHED  MeshCore-k4 · Heltec V4                                           ┃
- B <10:03/00] ▸ RADIO N╲T =ERIF+#D  iA cFn't s3gn, so saved pCsswDrds are asked f╲┼
+┃ EVENT LOG                                                                                        ┃
+┃ [10:03:00] ▸ CONNECTED  MeshCore-k4 · Heltec V4                                                  ┃
+ B <10:03/00] ▸ RADIO N╲T =ERIF+#D  iA cFn't s3gn, so you'll Ce asDed before send╲┼g sav▟d pas#word
 ┃ [10:03:02] ▸ LOGIN FAILED  Dundry: wrong password, or not allowed                                ┃
- ┃
- ┃
-┃                                                                                                  ┃
- ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
-┃                                                                                                  ┃
- B
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -24,53 +18,59 @@
  ┃
  ┃
  ┃
- F━━━━━╳━━━━+C━━━9━+━4━━━━━━━━━━━5━━━━▓━#━━━━━╱━━━━━━4━━━━━━━━━B━━━━━━━━━$━F━━━━8━━━╲━2━━━━F━━━━━B━━
+ F
+┃                                                                                                  ┃
+ ┃
+ ┃
+┃                                                                                                  ┃
+┃                                                                                                  ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  0 packets heard · 47 contacts · 3 channels · theme neon · motion full
  [10:03:02] ▸ █
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 2aa4ef138e0805e4
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 519a4a50161306db
 == 60ms ==
- Me$%9▞8▚D>┼  RX ●  TX ●  Heltec V4 · fw v░▒▓█
+ Me$%9▞8▚D>┼  RX ●  TX ●  Heltec V4 · 869.░▒▓█
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
- ┃ [PE00ING] Message history isn\t a9$i╱able: the sto#A couldn't be opeEed.
+ ┃ [UN00AILABLE] Message histor\ is9$t ╱vailable bec#Ase the local hisEory databas5 coulEn't be op9
+ ┃
+┃ EVENT LOG                                                                                        ┃
+┃ [10:03:00] ▸ CONNECTED  MeshCore-k4 · Heltec V4                                                  ┃
+┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved password ┃
+┃ [10:03:02] ▸ LOGIN FAILED  Dundry: wrong password, or not allowed                                ┃
 ┃                                                                                                  ┃
-┃ SYSTEM LOG                                                                                       ┃
-┃ [10:03:00] ▸ LINK ESTABLISHED  MeshCore-k4 · Heltec V4                                           ┃
-┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for                 ┃
- ┃ 510:0E:02] ▸ LO9IN FAILED  DundA▒: wrong *ass╲or\, or n▚t allEwed
-┃                                                                                                  ┃
-┃                                                                                                  ┃
-┃                                                                                                  ┃
-┃                                                                                                  ┃
+ ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
  ┃
 ┃                                                                                                  ┃
- C
+ ┃
+┃                                                                                                  ┃
  ┃
  ┃
  ┃
 ┃                                                                                                  ┃
  ┃
 ┃                                                                                                  ┃
- ▒━━━━━━━━8━━2━*5━━━━━0▞━━━9━━━━━━╲━━━━━A━━▓━━━━━━▟━━━3━=━━━━━━━━━━━━━━━━━▚━>━━$━━━┼━━━<━=━━━━━━━━━━
+ ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  0 packets heard · 47 contacts · 3 channels · theme neon · motion full
  [10:03:02] ▸ LOGIN FA█
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles f2da861a9e20c851
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles bc924d1a9444a7fc
 == 120ms ==
- MeshC/░F▚▙┼  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 ·░▒▓█
+ MeshC/░F▚▙┼  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌░▒▓█
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ [PENDING] Message history isn't available: the store couldn't be opened.                         ┃
+┃ [UNAVAILABLE] Message history isn't available because the local history database couldn't be ope ┃
 ┃                                                                                                  ┃
-┃ SYSTEM LOG                                                                                       ┃
-┃ [10:03:00] ▸ LINK ESTABLISHED  MeshCore-k4 · Heltec V4                                           ┃
-┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for                 ┃
+┃ EVENT LOG                                                                                        ┃
+┃ [10:03:00] ▸ CONNECTED  MeshCore-k4 · Heltec V4                                                  ┃
+┃ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved password ┃
 ┃ [10:03:02] ▸ LOGIN FAILED  Dundry: wrong password, or not allowed                                ┃
 ┃                                                                                                  ┃
 ┃                                                                                                  ┃
@@ -92,5 +92,5 @@ styles f2da861a9e20c851
  0 packets heard · 47 contacts · 3 channels · theme neon · motion full
  [10:03:02] ▸ LOGIN FAILED  Du█
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 21258667adcd5716
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 71943db012bd7619

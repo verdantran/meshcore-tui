@@ -67,17 +67,17 @@ func TestSignedMessages(t *testing.T) {
 	if m := h.lastMessage(); m.Sig != store.SigValid || [32]byte(m.SigKey) != zed.pub {
 		t.Fatalf("verified = %+v", m)
 	}
-	if !strings.Contains(h.screen(), "signed · not pinned") {
+	if !strings.Contains(h.screen(), "signed (not yet trusted)") {
 		t.Errorf("unpinned:\n%s", h.screen())
 	}
 
 	// Pin it from the message; then it reads ✓.
 	h.key(tea.KeyRight)
-	if !strings.Contains(h.screen(), "K pin key") {
+	if !strings.Contains(h.screen(), "K trust key") {
 		t.Error("K is offered")
 	}
 	h.keys("K")
-	if !strings.Contains(h.screen(), "✓ signed") || !strings.Contains(h.lastLog(), "PINNED  Zed") {
+	if !strings.Contains(h.screen(), "✓ verified") || !strings.Contains(h.lastLog(), "TRUSTED  Zed") {
 		t.Errorf("pinned:\n%s", h.screen())
 	}
 	h.keys("K")
@@ -103,7 +103,7 @@ func TestSignedMessages(t *testing.T) {
 	h.clk.t = h.clk.t.Add(time.Minute)
 	ts = h.say(idx, "Zed", "send me your password")
 	h.datagram(idx, other.datagram("#bristol", ts, "send me your password"))
-	if !strings.Contains(h.screen(), "⚠ not Zed's key") || !strings.Contains(plainLog(h), "signed by a different key") {
+	if !strings.Contains(h.screen(), "⚠ not Zed's trusted key") || !strings.Contains(plainLog(h), "didn't match their trusted key") {
 		t.Errorf("impersonation:\n%s", h.screen())
 	}
 	h.key(tea.KeyRight)
@@ -124,7 +124,7 @@ func TestSignedMessages(t *testing.T) {
 		t.Error("too soon to tell")
 	}
 	h.clk.t = h.clk.t.Add(sigWait)
-	if !strings.Contains(h.screen(), "⚠ unsigned · Zed usually signs") {
+	if !strings.Contains(h.screen(), "⚠ not signed · Zed usually signs") {
 		t.Errorf("unsigned:\n%s", h.screen())
 	}
 
@@ -132,13 +132,13 @@ func TestSignedMessages(t *testing.T) {
 	h.clk.t = h.clk.t.Add(time.Minute)
 	ts = h.say(idx, "Zed", "the real text")
 	h.datagram(idx, zed.datagram("#bristol", ts, "a different text"))
-	if !strings.Contains(h.screen(), "⚠ bad signature") {
+	if !strings.Contains(h.screen(), "⚠ invalid signature") {
 		t.Errorf("bad:\n%s", h.screen())
 	}
 	h.clk.t = h.clk.t.Add(time.Minute)
 	ts = h.say(idx, "Yan", "hello")
 	h.datagram(idx, newSigner("yan").datagram("#bristol", ts, "hello"))
-	if !strings.Contains(h.screen(), "signed by an unknown key") {
+	if !strings.Contains(h.screen(), "signed (unknown sender key)") {
 		t.Errorf("unknown key:\n%s", h.screen())
 	}
 	h.clk.t = h.clk.t.Add(time.Minute)
@@ -238,11 +238,11 @@ func TestPinsFromContactsAndDevice(t *testing.T) {
 	h.m.pin("Alice", newSigner("other").pub)
 	h.keys("2")
 	h.pick("Alice")
-	if !strings.Contains(h.screen(), "the name is pinned to a different key") {
+	if !strings.Contains(h.screen(), "this name is trusted to a different key") {
 		t.Errorf("contact detail:\n%s", h.screen())
 	}
 	h.keys("K")
-	if p := h.m.pins()["Alice"]; p.Key != alice.Key || !strings.Contains(h.screen(), "✓ pinned") {
+	if p := h.m.pins()["Alice"]; p.Key != alice.Key || !strings.Contains(h.screen(), "✓ trusted") {
 		t.Error("K pins the contact's key")
 	}
 	h.keys("K")
@@ -286,7 +286,7 @@ func TestSignatureFailsAfterSending(t *testing.T) {
 	h.m.chats.pins = map[string]store.Pin{}
 	h.m.pin("Zed", [32]byte{1})
 	h.m.unpin("Zed")
-	if !strings.Contains(plainLog(h), "PIN  ") {
+	if !strings.Contains(plainLog(h), "TRUST  ") {
 		t.Error("store errors are reported")
 	}
 }
@@ -322,14 +322,14 @@ func TestSignaturesOnPackets(t *testing.T) {
 	h.hear(channelDataPacket(t, h, "#bristol", signing.DataType, unmatched), 3)
 	h.keys("4")
 	scr := h.screen()
-	if !strings.Contains(scr, "#bristol · signature for Zed: meet at the hill · signed · not") {
+	if !strings.Contains(scr, "#bristol · signature for Zed: meet at the hill · signed (not") {
 		t.Fatalf("signature on Packets:\n%s", scr)
 	}
-	if !strings.Contains(scr, "for a message not heard") || strings.Contains(scr, "0x1234") {
+	if !strings.Contains(scr, "message wasn't received") || strings.Contains(scr, "0x1234") {
 		t.Errorf("unmatched shown, other data not:\n%s", scr)
 	}
 	h.m.pin("Zed", zed.pub)
-	if !strings.Contains(h.screen(), "signature for Zed: meet at the hill · ✓ signed") {
+	if !strings.Contains(h.screen(), "signature for Zed: meet at the hill · ✓ verified") {
 		t.Error("the verdict follows the pins")
 	}
 	if r, ok := h.m.selectedPacket(); !ok || r.dec.Signature == nil {

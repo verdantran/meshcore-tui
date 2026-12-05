@@ -45,25 +45,25 @@ help = "The LoRa chip's boosted receive gain; some chips say it's unsupported."
 [[command]]
 group = "Radio"
 words = "get radio.fem.rxgain"
-help = "Whether the front-end module's receive amplifier is on, on boards that have one, such as the Heltec V4."
+help = "Whether the external receive signal booster is on (on boards that have one, such as the Heltec V4)."
 
 [[command]]
 group = "Radio"
 words = "set radio.fem.rxgain"
 args = "on|off"
 values = ["on", "off"]
-help = "The front-end module's receive amplifier: on hears weaker signals, off can help next to strong transmitters."
+help = "External receive signal booster: on hears weaker signals, off can help right next to strong transmitters."
 
 [[command]]
 group = "Radio"
 words = "get af"
-help = "The airtime factor."
+help = "Quiet pause after sending, as a multiple of how long a packet took on air (airtime factor)."
 
 [[command]]
 group = "Radio"
 words = "set af"
 args = "<0–9>"
-help = "The airtime factor."
+help = "Quiet pause after sending, as a multiple of how long a packet took on air (airtime factor)."
 
 [[command]]
 group = "Radio"
@@ -91,35 +91,35 @@ help = "Listen before transmitting (channel activity detection)."
 [[command]]
 group = "Radio"
 words = "get int.thresh"
-help = "The interference threshold."
+help = "Background noise level above which the radio treats the airwaves as busy (interference threshold)."
 
 [[command]]
 group = "Radio"
 words = "set int.thresh"
 args = "<n>"
-help = "The interference threshold."
+help = "Background noise level above which the radio treats the airwaves as busy (interference threshold)."
 
 [[command]]
 group = "Radio"
 words = "get agc.reset.interval"
-help = "How often the receiver's gain control resets."
+help = "How often automatic receive gain resets (in seconds)."
 
 [[command]]
 group = "Radio"
 words = "set agc.reset.interval"
 args = "<n>"
-help = "How often the receiver's gain control resets; the radio rounds it."
+help = "How often automatic receive gain resets (in seconds; the radio rounds it)."
 
 [[command]]
 group = "Timing"
 words = "get rxdelay"
-help = "The receive delay base."
+help = "Extra delay before relaying weaker broadcast packets (0 turns it off)."
 
 [[command]]
 group = "Timing"
 words = "set rxdelay"
 args = "<0–20>"
-help = "The receive delay base."
+help = "Extra delay before relaying weaker broadcast packets (0 turns it off)."
 
 [[command]]
 group = "Timing"
@@ -146,25 +146,25 @@ help = "The delay factor before passing on direct packets."
 [[command]]
 group = "Messaging"
 words = "get path.hash.mode"
-help = "The path hash size: 0, 1 or 2 for 1, 2 or 3 bytes."
+help = "Hop ID size in routes: 0, 1 or 2 for 1, 2 or 3 bytes."
 
 [[command]]
 group = "Messaging"
 words = "set path.hash.mode"
 args = "0|1|2"
 values = ["0", "1", "2"]
-help = "The path hash size: 0, 1 or 2 for 1, 2 or 3 bytes."
+help = "Hop ID size in routes: 0, 1 or 2 for 1, 2 or 3 bytes."
 
 [[command]]
 group = "Messaging"
 words = "get multi.acks"
-help = "How many extra acks it sends."
+help = "How many extra delivery receipts to send."
 
 [[command]]
 group = "Messaging"
 words = "set multi.acks"
 args = "<n>"
-help = "How many extra acks it sends, so fewer messages look undelivered."
+help = "How many extra delivery receipts to send so fewer messages look undelivered."
 
 [[command]]
 group = "This radio"

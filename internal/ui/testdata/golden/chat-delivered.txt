@@ -1,8 +1,8 @@
 == sending ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Alice  direct · 2 hops A3·1E · M shows it                            ┃
+┃ CHANNELS                 │ ▌Alice  direct route · 2 hops A3·1E · M shows it                      ┃
 ┃  # Public                │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -21,20 +21,20 @@
 ┃                          │                                                                       ┃
 ┃                          │                                                                       ┃
 ┃                          │                                                                       ┃
-┃                          │  10:03 MeshCore-k4                  ▁▃▅ awaiting ack · direct · try 1 ┃
+┃                          │  10:03 MeshCore-k4           ▁▃▅ waiting for receipt · direct · try 1 ┃
 ┃                          │        on my way                                                      ┃
 ┃                          │ ▸                                                               0/160 ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
  0 packets heard · 2 contacts · 2 channels · theme neon · motion full
- [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so saved passwords are asked for
+ [10:03:00] ▸ RADIO NOT VERIFIED  it can't sign, so you'll be asked before sending saved passwords
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles dca3e0344d14ce2d
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles dde8c6a34faf876b
 == 0s ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Alice  direct · 2 hops A3·1E · M shows it                            ┃
+┃ CHANNELS                 │ ▌Alice  direct route · 2 hops A3·1E · M shows it                      ┃
 ┃  # Public                │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -60,13 +60,13 @@ styles dca3e0344d14ce2d
  0 packets heard · 2 contacts · 2 channels · theme neon · motion full
  [10:03:03] ▸ █
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 1851ae41f6cc58ee
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 2573d53987097d2e
 == 225ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Alice  direct · 2 hops A3·1E · M shows it                            ┃
+┃ CHANNELS                 │ ▌Alice  direct route · 2 hops A3·1E · M shows it                      ┃
 ┃  # Public                │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -92,13 +92,13 @@ styles 1851ae41f6cc58ee
  0 packets heard · 2 contacts · 2 channels · theme neon · motion full
  [10:03:03] ▸ DELIVERED  ✓ Alice  1.4s
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 866538635679d9bc
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles e5e666deb44a8c58
 == 450ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Alice  direct · 2 hops A3·1E · M shows it                            ┃
+┃ CHANNELS                 │ ▌Alice  direct route · 2 hops A3·1E · M shows it                      ┃
 ┃  # Public                │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -124,5 +124,5 @@ styles 866538635679d9bc
  0 packets heard · 2 contacts · 2 channels · theme neon · motion full
  [10:03:03] ▸ DELIVERED  ✓ Alice  1.4s
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 94049244c691253f
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 74196df72d96b70d

@@ -1,115 +1,116 @@
 # Configuration
 
-Everything has a default, so the config file is optional. The app writes to it itself when you save a device, change the split-pane layout or set something from a screen. It rewrites the whole file when it does, so comments you add there don't survive.
+Everything works out of the box with sensible defaults, so you don't need to create a config file. When you save a radio, split panes, or change settings in the app, `meshcore-tui` writes `config.toml` automatically (note that rewriting the file removes any hand-written `#` comments).
 
-## Where things live
+## Where files are stored
 
-| | macOS and Linux | Windows |
+| What | macOS and Linux | Windows |
 |---|---|---|
-| Config (`config.toml`, `keys.toml`) | `~/.config/meshcore-tui/` | `%APPDATA%\meshcore-tui\` |
-| Data (message history, contacts, watched nodes' status, map detail, exports) | `~/.local/share/meshcore-tui/` | `%LOCALAPPDATA%\meshcore-tui\` |
+| Settings (`config.toml`, `keys.toml`) | `~/.config/meshcore-tui/` | `%APPDATA%\meshcore-tui\` |
+| Saved data (message history, contacts, watched repeater history, street map, exports) | `~/.local/share/meshcore-tui/` | `%LOCALAPPDATA%\meshcore-tui\` |
 
-`XDG_CONFIG_HOME` and `XDG_DATA_HOME` override these on every platform, and `--config` points at a different config file.
+You can override these locations with `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, or pass `--config` to point to a specific config file.
 
-Repeater and room-server passwords are kept in the OS keychain (Keychain on macOS, Secret Service on Linux, Credential Manager on Windows), never in the config. Where there's no keychain, as on a headless Linux server, they go in `passwords.json` beside the config, readable only by you.
+Repeater and room-server passwords are stored in your system keychain (Keychain on macOS, Secret Service on Linux, Credential Manager on Windows) — never inside `config.toml`. On systems without a keychain (like a headless Linux server), they're saved in `passwords.json` beside the config file, readable only by your account.
 
 ## config.toml
 
-Every setting, with its default:
+Every setting with its default value:
 
 ```toml
 [connection]
-auto_connect = ""          # the name of a saved device to connect to at startup
+auto_connect = ""          # Name of a saved radio to connect to automatically on startup
 
 [messages]
-dm_retries = 3             # attempts at a direct message before it's marked failed
-flood_fallback = true      # make the last attempt by flood, forgetting the stored route
-sign_channel_ids = []      # channels whose messages you send are signed; set with S on Chats (see signing.md)
-signing_key_file = ""      # a version 2 signing key file; signed messages ask for its passphrase (see signing.md)
-keep_days = 0              # delete messages received more than this many days ago; 0 keeps every message
+dm_retries = 3             # How many tries to deliver a direct message before marking it failed
+flood_fallback = true      # On the final try, forget the saved route and broadcast to find a new one
+sign_channel_ids = []      # Channels where your messages are signed; toggle with S in Chats (see signing.md)
+signing_key_file = ""      # Optional protected (v2) signing key file; prompts for your passphrase (see signing.md)
+channel_order = []         # Custom order of channels in Chats; change with shift+↑↓ (or K / J)
+keep_days = 0              # Automatically delete messages older than this many days (0 keeps everything)
 
 [notifications]
-events = ["dm", "mention"] # what notifies: direct messages, and mentions of you in channels
-bell = true                # ring the terminal bell
+events = ["dm", "mention"] # What triggers alerts: direct messages and channel mentions
+bell = true                # Play the terminal bell sound
 desktop = "auto"           # auto | terminal | os | bell | off
-show = "message"           # how much reaches the desktop and lock screen: message | sender | nothing
-max_per_minute = 6         # the most notifications in any minute; more are gathered into one summary; 0 is no limit
+show = "message"           # What to show on desktop/lock-screen alerts: message | sender | nothing
+max_per_minute = 6         # Max desktop alerts per minute; extras combine into one summary (0 = no limit)
 
 [admin]
-status_poll_s = 60         # how often a node's status refreshes once auto-refresh is on
-fleet_poll_spacing_s = 20  # the gap between nodes when the fleet view polls them
-battery_alert_v = 3.5      # alert below this, as a Li-ion voltage; other batteries alert at the same charge
-stale_after_h = 24         # flag a node in the fleet view when it hasn't advertised for this long
-watch = []                 # public keys of nodes to poll and keep history for; w on Admin toggles
-watch_poll_m = 10          # minutes between polls of a watched node over the air
-watch_local_s = 60         # seconds between polls of a node on USB
+status_poll_s = 60         # Seconds between automatic status refreshes on an open node
+fleet_poll_spacing_s = 20  # Seconds to wait between nodes when checking your whole fleet
+battery_alert_v = 3.5      # Low-battery warning threshold (equivalent Li-ion voltage)
+stale_after_h = 24         # Flag a node if it hasn't announced itself for this many hours
+watch = []                 # Public keys of nodes being monitored in the background (toggle with w in Admin)
+watch_poll_m = 10          # Minutes between background checks over the air
+watch_local_s = 60         # Seconds between background checks for a repeater on USB
 
-[batteries]                # battery type by public key, for reading charge; li-ion when not listed
-# "A3CE…" = "lifepo4"      # li-ion | lipo | lifepo4 | none (wired, never alerts)
+[batteries]                # Battery type per radio (by public key) for accurate charge %; defaults to li-ion
+# "A3CE…" = "lifepo4"      # li-ion | lipo | lifepo4 | none (plugged-in / wired, never warns)
 
-[locations]                # nodes placed by hand (l on Contacts), by public key
+[locations]                # Custom map locations set by hand (l on Contacts), by public key
 # "5F12…" = [51.41, -2.68]
 
 [ui]
 theme = "neon"             # neon | dusk | vapor | ice | midnight | ember | amber | toxic | phosphor | light | paper | high-contrast | mono
-motion = ""                # full | reduced | off; empty is full, or reduced over SSH
-packet_ticker = true       # the scrolling hex of each packet heard, under the event log
-beacon = true              # the rings pulsing around you on the map, at full motion
-mouse = true               # clicks pick screens and panes; off leaves the mouse to the terminal, for selecting text
-layout = ""                # split panes, e.g. "right 50 (*chats, packets)"; * marks the focused one
-ascii = false              # plain ASCII for terminals without braille or box drawing
-flags = "auto"             # auto | emoji | letters: how flags such as 🇫🇷 are drawn
-chess_layout = "both"      # both puts the conversation beside a chess board; board shows the board alone. L switches it
+motion = ""                # full | reduced | off (blank = full locally, reduced over SSH)
+packet_ticker = true       # Show the scrolling raw data strip below the log
+beacon = true              # Show pulsing rings around your position on the map (full motion only)
+mouse = true               # Click screens and panes; set false to let your terminal select text normally
+layout = ""                # Saved split-pane layout, e.g. "right 50 (*chats, packets)" (* = active pane)
+ascii = false              # Use plain ASCII characters instead of map dots and box lines
+flags = "auto"             # auto | emoji | letters — how country flags like 🇫🇷 are displayed
+chess_layout = "both"      # "both" shows chat beside the chess board; "board" shows board only (toggle with L)
 ```
 
-Over SSH or mosh, motion starts at `reduced`; inside tmux the app asks tmux how you're attached, so a tmux started on the server and attached over SSH counts too. If frames tear inside tmux and your terminal supports synchronized output (iTerm2, kitty, WezTerm, Ghostty, foot, Windows Terminal), tell tmux so with `set -as terminal-features ',xterm*:sync'` (matching your `TERM`), then reattach.
+Over SSH or mosh, animations start in `reduced` mode (including inside tmux sessions attached over SSH). If screens flicker inside tmux and your terminal supports synchronized output (iTerm2, kitty, WezTerm, Ghostty, foot, or Windows Terminal), add `set -as terminal-features ',xterm*:sync'` (matching your `TERM`) to your tmux config and reattach.
 
-Some terminals draw a flag such as 🇫🇷 as its letters, or as one narrow glyph, rather than as an emoji two cells wide, which pushes the rest of the row out of line. `flags = "letters"` draws every flag as its two letters, `FR`, which line up everywhere, and `"emoji"` always draws flags. Left to `"auto"`, the app checks how the terminal draws one at startup. Inside tmux it can't see the terminal you're looking at, since tmux answers for it, so it draws letters unless tmux says the terminal is one that draws flags properly, such as Ghostty, kitty, WezTerm or iTerm2. Only the screen changes: names and messages keep their flags.
+Some terminals display country flags like 🇫🇷 as narrow symbols, which can misalign rows. Setting `flags = "letters"` draws them as two-letter codes (`FR`), while `"emoji"` always draws flag emoji. In `"auto"` mode, the app checks what your terminal supports at startup (and falls back to letters inside tmux unless tmux reports Ghostty, kitty, WezTerm, or iTerm2). This only changes how flags look on screen — actual names and messages aren't altered.
 
-Saved devices are kept as `[[devices]]` entries. They're easiest to manage from the connect screen.
+Saved radios appear as `[[devices]]` entries in `config.toml`; it's easiest to manage them from the connect screen.
 
 ### Message history
 
-`keep_days` is how many days of messages to keep, on every radio. Older ones are deleted when the app connects and once a day while it runs; messages you sent that are still waiting to be delivered never are. `0`, the default, keeps everything. `:history keep 365` or `:history keep all` changes it from inside the app, and asks first if it would delete anything, saying how many.
+`keep_days` controls how many days of chat history to keep across all radios. Older messages are removed when you connect and once a day while running (messages still waiting to be delivered are never deleted). The default `0` keeps everything forever. You can also run `:history keep 365` or `:history keep all` inside the app — if it would delete any messages, it tells you how many and asks first.
 
 ### Desktop notifications
 
-`auto` picks the best method for where you are:
+`desktop = "auto"` picks the best alert method for your setup:
 
-- **terminal**: an escape sequence the terminal turns into a notification. Ghostty, iTerm2, WezTerm and kitty support it, and it's the only kind that reaches your desktop over SSH.
-- **os**: `osascript` on macOS, `notify-send` on Linux, a toast through PowerShell on Windows.
-- **bell**: the terminal bell only.
-- **off**: nothing beyond the in-app toast, which always shows.
+- **terminal**: Uses your terminal's built-in alert support (works in Ghostty, iTerm2, WezTerm, and kitty, and is the only method that reaches your desktop over SSH).
+- **os**: Uses native system notifications (`osascript` on macOS, `notify-send` on Linux, PowerShell toast on Windows).
+- **bell**: Plays the terminal bell sound only.
+- **off**: Turns off external alerts (in-app popups still show).
 
-`max_per_minute` keeps a busy mesh from ringing all night: past the limit, the toast still shows in the app, and the rest arrive as one "N more messages" once the minute has room.
+`max_per_minute` prevents a busy channel from flooding you with alerts: past the limit, popups still appear inside the app, and extra desktop alerts are grouped into a single "N more messages" summary once a minute passes.
 
-A muted conversation still keeps its messages and unread count, but never notifies, mentions included. `m` on Chats mutes or unmutes the open one; `:mute 8h` mutes it for a while, and `:mute #bristol` or `:unmute Bob` names one. Mutes are saved in the config:
+Muting a conversation keeps saving messages and unread counts, but silences all alerts (including mentions). Press `m` in **Chats** to mute or unmute the open chat, or run `:mute 8h`, `:mute #bristol`, or `:unmute Bob`. Mutes are saved in `config.toml`:
 
 ```toml
 [[notifications.muted]]
 channel = "#bristol"
-until = 2026-10-20T08:00:00Z   # leave out to mute until unmuted
+until = 2026-10-20T08:00:00Z   # omit to stay muted until you unmute it
 
 [[notifications.muted]]
-contact = "3AAA01…"            # the contact's public key
+contact = "3AAA01…"            # contact's public key
 ```
 
-`show` decides how much of a message leaves the app, since notifications can appear on a locked screen: `message` shows who it's from and the text, `sender` only who it's from, `nothing` only that there's a new message. The in-app toast always shows the whole message. `:notify show sender` changes it as you go.
+`show` controls how much appears in desktop/lock-screen alerts: `message` shows sender and text, `sender` shows only who wrote, and `nothing` shows only that a new message arrived. In-app popups always show the full message. Run `:notify show sender` to change it on the fly.
 
 ## Keys
 
-`keys.toml`, beside the config file, rebinds keys. Each line makes a key do what another key does by default. Put it under `[all]`, under one screen (`connect`, `chats`, `contacts`, `map`, `packets`, `admin`, `device` or `stats`), or under a view within a screen:
+Create a `keys.toml` file beside `config.toml` to customise keyboard shortcuts. Each line maps a key you want to press to the default key whose action it should perform. Place rules under `[all]`, a screen name (`connect`, `chats`, `contacts`, `map`, `packets`, `admin`, `device`, or `stats`), or a specific view:
 
-| Section | When it applies |
+| Section | Where it applies |
 |---|---|
-| `[chats.reading]` | A message is picked in Chats |
-| `[contacts.heard]` | The list of nodes heard but not added |
-| `[map.path]` | The map is showing one path |
-| `[admin.list]` | Admin's node list |
-| `[admin.status]`, `[admin.health]`, `[admin.settings]`, `[admin.neighbours]`, `[admin.access]`, `[admin.regions]`, `[admin.telemetry]`, `[admin.log]` | That pane of an open node |
-| `[panes]` | The key after `ctrl+w` |
+| `[chats.reading]` | While selecting a message in Chats |
+| `[contacts.heard]` | The list of nearby unsaved radios |
+| `[map.path]` | Viewing a single route on the Map |
+| `[admin.list]` | The repeater/room list in Admin |
+| `[admin.status]`, `[admin.health]`, `[admin.settings]`, `[admin.neighbours]`, `[admin.access]`, `[admin.regions]`, `[admin.telemetry]`, `[admin.log]` | That tab of an open node in Admin |
+| `[panes]` | The key pressed after `ctrl+w` |
 
-The most particular section wins, then the screen's, then `[all]`. Binding a key to `""` makes it do nothing there.
+More specific sections take priority over screen sections, which take priority over `[all]`. Setting a key to `""` disables it in that section.
 
 ```toml
 [all]
@@ -120,33 +121,33 @@ The most particular section wins, then the screen's, then `[all]`. Binding a key
 w = "up"
 a = "left"
 s = "down"
-"ctrl+d" = "d"  # street detail moves to ctrl+d
+"ctrl+d" = "d"  # move street-map download to ctrl+d
 d = "right"
-f = ""          # no picking out a node's traffic
+f = ""          # disable focusing a busy radio's links
 
 [admin.settings]
-z = "x"         # z discards an edit here, and only here
+z = "x"         # press z to discard an edit here
 
 [panes]
-b = "s"         # ctrl+w b splits down
+b = "s"         # ctrl+w b splits downward
 ```
 
-Keys are named as Bubble Tea names them: `w`, `ctrl+n`, `alt+left`, `f5`. A text field takes keys as you type them, and `ctrl+c` always quits. Each screen's help (`?`) lists the rebindings in force.
+Key names follow Bubble Tea's naming (`w`, `ctrl+n`, `alt+left`, `f5`). Keys typed inside text boxes always insert text normally, and `ctrl+c` always quits. Press `?` on any screen to see your active custom bindings.
 
 ## Command-line flags
 
-Flags override the config file for that run.
+Flags override your config file for that session.
 
-| Flag | |
+| Flag | What it does |
 |---|---|
-| `--serial PATH` | Connect to a USB serial port |
-| `--ble ADDRESS` | Connect over Bluetooth |
-| `--tcp HOST[:PORT]` | Connect to a WiFi companion (port 5000 by default) |
-| `--repeater` | With `--serial` or `--demo`, open a repeater's own console |
-| `--demo` | Run against a simulated mesh |
-| `--theme NAME` | Choose a theme |
-| `--motion full\|reduced\|off` | How much the app animates |
-| `--ascii` | Draw in plain ASCII |
+| `--serial PATH` | Connect to a radio plugged into USB |
+| `--ble ADDRESS` | Connect to a Bluetooth radio |
+| `--tcp HOST[:PORT]` | Connect to a WiFi radio (port 5000 by default) |
+| `--repeater` | With `--serial` or `--demo`, manage a repeater directly over USB |
+| `--demo` | Try the app with pretend radios |
+| `--theme NAME` | Start with a specific colour theme |
+| `--motion full\|reduced\|off` | Set animation level |
+| `--ascii` | Draw using plain characters instead of map dots and box lines |
 | `--config PATH` | Use a different config file |
 
-`NO_COLOR` switches to the `mono` theme.
+Setting the `NO_COLOR` environment variable switches to the `mono` theme automatically.

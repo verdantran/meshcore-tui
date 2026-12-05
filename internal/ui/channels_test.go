@@ -61,7 +61,7 @@ func TestAddChannels(t *testing.T) {
 	// A private channel: a name, then its secret. A name too long is refused before the secret is asked for.
 	h.keys("n")
 	h.typeLine("健二健二健二健二健二健二")
-	if !strings.Contains(h.lastLog(), "at most 31 bytes") || strings.Contains(h.screen(), "SECRET FOR") {
+	if !strings.Contains(h.lastLog(), "at most 31 characters") || strings.Contains(h.screen(), "SECRET FOR") {
 		t.Fatalf("a 36-byte name goes on to the secret:\n%s", h.screen())
 	}
 	h.key(tea.KeyEscape)
@@ -125,7 +125,7 @@ func TestShareAndLeaveChannels(t *testing.T) {
 	pub, _ := h.channel("Public")
 	h.m.jumpToConvo(store.ChannelConvo(pub.Idx))
 	h.keys("e")
-	if !strings.Contains(h.screen(), "its secret is no secret") {
+	if !strings.Contains(h.screen(), "anyone can read it") {
 		t.Fatalf("public share:\n%s", h.screen())
 	}
 	h.keys("q") // any key closes, without quitting
@@ -135,7 +135,7 @@ func TestShareAndLeaveChannels(t *testing.T) {
 	bristol, _ := h.channel("#bristol")
 	h.m.jumpToConvo(store.ChannelConvo(bristol.Idx))
 	h.keys("e")
-	if !strings.Contains(h.screen(), "sharing the name #bristol is enough") {
+	if !strings.Contains(h.screen(), "just sharing #bristol is enough") {
 		t.Errorf("hashtag share:\n%s", h.screen())
 	}
 	h.keys(" ")
@@ -144,7 +144,7 @@ func TestShareAndLeaveChannels(t *testing.T) {
 		t.Fatal("the test needs some #bristol history")
 	}
 	h.keys("x")
-	if !strings.Contains(h.screen(), "LEAVE #BRISTOL") || !strings.Contains(h.screen(), "history here is deleted too") {
+	if !strings.Contains(h.screen(), "LEAVE #BRISTOL") || !strings.Contains(h.screen(), "history here will also be deleted") {
 		t.Fatalf("leave:\n%s", h.screen())
 	}
 	h.keys("n")
@@ -222,7 +222,7 @@ func TestChannelFailures(t *testing.T) {
 	h.m.ready.Device.MaxChannels = 3
 	h.keys("n")
 	h.typeLine("#full")
-	if !strings.Contains(h.lastLog(), "every channel slot") {
+	if !strings.Contains(h.lastLog(), "channel list is full") {
 		t.Errorf("full: %s", h.lastLog())
 	}
 	h.key(tea.KeyEscape)
@@ -265,7 +265,7 @@ func TestRenameChannel(t *testing.T) {
 	}
 	h.clear()
 	h.typeLine(strings.Repeat("y", 32))
-	if !strings.Contains(h.lastLog(), "at most 31 bytes") {
+	if !strings.Contains(h.lastLog(), "at most 31 characters") {
 		t.Error("too long")
 	}
 	h.clear()
@@ -291,7 +291,7 @@ func TestShareViewSaysWhenTheNameIsEnough(t *testing.T) {
 		want, not string
 	}{
 		{radio.Channel{Name: "#bath", Secret: strong}, "Anyone with this secret", "is enough"},
-		{radio.Channel{Name: "Family", Secret: meshcore.DeriveHashtagPSK("#family")}, "Anyone can work out this secret", "Anyone with this secret"},
+		{radio.Channel{Name: "Family", Secret: meshcore.DeriveHashtagPSK("#family")}, "secret is easy to guess", "Anyone with this secret"},
 	} {
 		h.m.chats.shareCh, h.m.chats.chanStage = c.ch, chanShare
 		if scr := h.screen(); !strings.Contains(scr, c.want) || strings.Contains(scr, c.not) {
@@ -323,13 +323,13 @@ func TestCopiedMessagesKeepOnlyTheirLines(t *testing.T) {
 func TestWiFiSaysItIsUnencrypted(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	if strings.Contains(plainLog(h), "UNENCRYPTED") {
+	if strings.Contains(plainLog(h), "WIFI WARNING") {
 		t.Fatal("only WiFi warns")
 	}
 	h.m.radio = tcpSim{h.s}
 	h.m.Update(eventMsg{h.m.ready})
 	h.m.Update(eventMsg{h.m.ready})
-	if n := strings.Count(plainLog(h), "UNENCRYPTED  WiFi links aren't encrypted"); n != 1 {
+	if n := strings.Count(plainLog(h), "WIFI WARNING  WiFi links aren't encrypted"); n != 1 {
 		t.Errorf("warned %d times:\n%s", n, plainLog(h))
 	}
 
@@ -437,7 +437,7 @@ func TestRejoinPublic(t *testing.T) {
 	h.keys("xy")
 	h.until("left", func() bool { _, ok := h.channel("Public"); return !ok })
 	h.keys("n")
-	if !strings.Contains(h.screen(), "Public rejoins the Public channel") {
+	if !strings.Contains(h.screen(), "Public rejoins the default Public channel") {
 		t.Fatalf("add prompt:\n%s", h.screen())
 	}
 	h.typeLine("public")

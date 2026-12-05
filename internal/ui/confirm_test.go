@@ -163,7 +163,7 @@ func TestPasswordSettingsAreMasked(t *testing.T) {
 		t.Errorf("while editing:\n%s", scr)
 	}
 	h.key(tea.KeyEnter)
-	if scr := h.screen(); strings.Contains(scr, "s3cret") || !strings.Contains(scr, "1 CHANGES STAGED") {
+	if scr := h.screen(); strings.Contains(scr, "s3cret") || !strings.Contains(scr, "1 CHANGE STAGED") {
 		t.Errorf("staged:\n%s", scr)
 	}
 	h.keys("s")
@@ -252,7 +252,7 @@ func TestPrivateKeyCopyAndPin(t *testing.T) {
 
 	h.edit("pin", "246810")
 	h.reloaded()
-	if strings.Contains(plainLog(h), "246810") || !strings.Contains(plainLog(h), "BLE PIN CHANGED") {
+	if strings.Contains(plainLog(h), "246810") || !strings.Contains(plainLog(h), "BLUETOOTH PIN CHANGED") {
 		t.Errorf("the PIN reaches the log:\n%s", plainLog(h))
 	}
 	if strings.Contains(h.screen(), "246810") {

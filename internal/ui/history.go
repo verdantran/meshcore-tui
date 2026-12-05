@@ -81,7 +81,7 @@ func (m *Model) pruneDone(msg pruneDoneMsg) {
 	if msg.n == 0 || m.chat == nil {
 		return
 	}
-	m.addLog(m.now, fmt.Sprintf("PRUNED  %s messages older than %s", commas(msg.n), dayCount(msg.days)), radio.ToneInfo)
+	m.addLog(m.now, fmt.Sprintf("PRUNED  %s older than %s", plural(msg.n, "message"), dayCount(msg.days)), radio.ToneInfo)
 	m.chat.Pruned()
 	reload := false
 	for _, x := range m.chats.msgs {
@@ -138,7 +138,7 @@ func historyCommand() command {
 					return err
 				}
 				if count > 0 {
-					m.ask(fmt.Sprintf("delete %s messages older than %s?", commas(count), dayCount(days)), "delete", func() tea.Cmd { return m.setKeepDays(days) })
+					m.ask(fmt.Sprintf("delete %s older than %s?", plural(count, "message"), dayCount(days)), "delete", func() tea.Cmd { return m.setKeepDays(days) })
 					return nil
 				}
 			}

@@ -34,9 +34,9 @@ func (m *Model) adminTitle() string {
 			in++
 		}
 	}
-	title := fmt.Sprintf("ADMIN · %d NODES · %d SIGNED IN", len(m.adminNodes()), in)
+	title := fmt.Sprintf("ADMIN · %s · %d SIGNED IN", strings.ToUpper(plural(len(m.adminNodes()), "node")), in)
 	if m.adm.favOnly {
-		title = fmt.Sprintf("ADMIN · %d FAVOURITES · %d SIGNED IN", len(m.adminNodes()), in)
+		title = fmt.Sprintf("ADMIN · %s · %d SIGNED IN", strings.ToUpper(plural(len(m.adminNodes()), "favourite")), in)
 	}
 	alerts := 0
 	for _, c := range m.adminNodes() {
@@ -45,7 +45,7 @@ func (m *Model) adminTitle() string {
 		}
 	}
 	if alerts > 0 {
-		title += fmt.Sprintf(" · %d ALERTS", alerts)
+		title += " · " + strings.ToUpper(plural(alerts, "alert"))
 	}
 	return title
 }
@@ -53,7 +53,7 @@ func (m *Model) adminTitle() string {
 func (m *Model) renderAdmin(w, rows int) []string {
 	th := m.th
 	if m.chat == nil || m.chat.Device() == "" {
-		return []string{th.Fg(th.Dim, false).Render("Repeaters and room servers appear once the radio has synced.")}
+		return []string{th.Fg(th.Dim, false).Render("Repeaters and room servers will appear once your radio finishes loading.")}
 	}
 	ct, sess, ok := m.openNode()
 	if !ok {
@@ -72,7 +72,7 @@ func (m *Model) renderAdmin(w, rows int) []string {
 	case sess.State != admin.LoggedIn:
 		body = m.loginLines(ct, sess)
 	case !sess.Admin && m.adm.pane != paneStatus && m.adm.pane != paneNeighbours && m.adm.pane != paneTelemetry:
-		body = []string{th.Fg(th.Yellow, false).Render(paneNames[m.adm.pane] + " needs an admin login. You're signed in as a guest; L logs out so you can sign in again.")}
+		body = []string{th.Fg(th.Yellow, false).Render(paneNames[m.adm.pane] + " needs admin access. You're signed in as a guest — press L to sign out and sign in as admin.")}
 	default:
 		body = m.paneLines(ct, sess, w, rows-3)
 	}
@@ -121,20 +121,20 @@ func (m *Model) paneHints(sess *admin.Session) []hint {
 		}
 		hs = append(hs, hint{"enter", "cursor"}, hint{"r", "24 hours or 7 days"}, hint{"u", "poll now"}, hint{"C", "clear history"})
 	case sess.State != admin.LoggedIn:
-		return []hint{{"enter", "log in"}, {"esc", "back to the node list"}}
+		return []hint{{"enter", "sign in"}, {"esc", "back to the node list"}}
 	default:
 		hs = map[adminPane][]hint{
-			paneStatus:     {{"u", "refresh"}, {"a", "auto-refresh"}, {"A", "send advert"}, {"c", "sync clock"}, {"R", "reboot"}},
+			paneStatus:     {{"u", "refresh"}, {"a", "auto-refresh"}, {"A", "announce"}, {"c", "sync clock"}, {"R", "reboot"}},
 			paneSettings:   {{"↑↓", "choose"}, {"enter", "edit"}, {"x", "discard edit"}, {"u", "read group"}, {"U", "read all"}, {"s", "review and apply"}},
 			paneNeighbours: {{"u", "refresh"}, {"d", "discover again"}, {"x", "remove"}},
 			paneACL:        {{"u", "refresh"}, {"n", "add a contact"}, {"+ -", "change level"}, {"x", "remove"}},
-			paneRegions:    {{"u", "refresh"}, {"n", "new region under this one"}, {"h", "home"}, {"f", "flood on or off"}, {"x", "remove"}, {"s", "save"}},
+			paneRegions:    {{"u", "refresh"}, {"n", "new region under this one"}, {"h", "home"}, {"f", "broadcast on or off"}, {"x", "remove"}, {"s", "save"}},
 			paneTelemetry:  {{"u", "refresh"}},
-			paneLog:        {{"r", "read and sum up (USB)"}, {"s", "start logging"}, {"t", "stop"}, {"C", "erase"}},
+			paneLog:        {{"r", "read and summarise (USB)"}, {"s", "start logging"}, {"t", "stop"}, {"C", "erase"}},
 			paneConsole:    {{"enter", "send"}, {"↑↓", "history"}, {"tab", "complete"}, {"esc", "clear, then leave"}},
 		}[a.pane]
 		if a.pane == paneStatus && !a.local {
-			hs = append(hs, hint{"w", "watch"}, hint{"L", "log out"})
+			hs = append(hs, hint{"w", "watch"}, hint{"L", "sign out"})
 		}
 	}
 	switch {
@@ -177,10 +177,10 @@ func (m *Model) nodeList(w, rows int) []string {
 	th, now := m.th, m.now
 	nodes := m.adminNodes()
 	if len(nodes) == 0 && m.adm.favOnly {
-		return []string{th.Fg(th.Dim, false).Render("No favourite repeaters or room servers. F shows them all; f on one marks it a favourite.")}
+		return []string{th.Fg(th.Dim, false).Render("No favourite repeaters or room servers. Press F to show all, or f to mark one as a favourite.")}
 	}
 	if len(nodes) == 0 {
-		return []string{th.Fg(th.Dim, false).Render("No repeaters or room servers in your contacts yet. They're added when their adverts are heard.")}
+		return []string{th.Fg(th.Dim, false).Render("No repeaters or room servers in your contacts yet. They appear once they announce themselves nearby.")}
 	}
 	nameW := min(max(w/6, 12), 24)
 	const trendW = 12
@@ -233,7 +233,7 @@ func (m *Model) nodeList(w, rows int) []string {
 			m.trend(c.Key, trendW) + " " + th.Fg(th.Red, true).Render(m.alerts(c).String())
 		out = append(out, clip(line, w))
 	}
-	return append(out, "", th.Fg(th.Dim, false).Render(clip("enter open · L log in or out · u U poll one or all · w watch · H history · f F favourite, only those · x forget password · ● saved ◉ watched", w)))
+	return append(out, "", th.Fg(th.Dim, false).Render(clip("enter open · L sign in/out · u/U poll one/all · w watch · H history · f/F favourite/filter · x forget password · ● saved ◉ watched", w)))
 }
 
 func uptime(secs uint32) string {
@@ -252,11 +252,11 @@ func (m *Model) loginLines(ct radio.Contact, sess *admin.Session) []string {
 	out := []string{"", "  " + m.authBadge(sess, true), ""}
 	switch sess.State {
 	case admin.LoggingIn:
-		out = append(out, th.Fg(th.Muted, false).Render("  Waiting for "+ct.Name+" to answer. Logins can take a few seconds over several hops."))
+		out = append(out, th.Fg(th.Muted, false).Render("  Waiting for "+ct.Name+" to answer. Signing in can take a few seconds over several hops."))
 	case admin.LoginFailed:
-		out = append(out, th.Fg(th.Red, false).Render("  The login failed or got no answer."), th.Fg(th.Muted, false).Render("  Press enter to try again."))
+		out = append(out, th.Fg(th.Red, false).Render("  Sign-in failed or got no answer."), th.Fg(th.Muted, false).Render("  Press enter to try again."))
 	default:
-		out = append(out, th.Fg(th.Muted, false).Render("  Press enter to log in."))
+		out = append(out, th.Fg(th.Muted, false).Render("  Press enter to sign in."))
 	}
 	return out
 }
@@ -272,16 +272,16 @@ func (m *Model) promptLines(ct radio.Contact, sess *admin.Session, w, rows int) 
 		if a.remember {
 			box = th.Fg(th.Green, true).Render("[x]")
 		}
-		out := []string{th.Fg(th.Muted, true).Render("LOG IN TO " + strings.ToUpper(ct.Name)), "",
+		out := []string{th.Fg(th.Muted, true).Render("SIGN IN TO " + strings.ToUpper(ct.Name)), "",
 			field("password", true), "",
 			box + th.Fg(th.Text, false).Render(" remember it in the system keychain ") + th.Fg(th.Dim, false).Render("(ctrl+s)"), ""}
 		note := a.loginNote
 		if safe, why := m.savedPasswordsOK(); note == "" && !safe {
-			note = "Whatever you type goes to the radio, and " + why + "."
+			note = "Whatever you type goes to your radio, and " + why + "."
 		}
 		switch {
 		case m.trust == trustChanged:
-			warn := "⚠ Your radio didn't prove it's the one saved for this connection, so no saved password is sent: type it to log in. If it's yours with a new key, :radio trust accepts it."
+			warn := "⚠ Your radio didn't prove it's the one saved for this connection, so no saved password was sent. Type it to sign in, or run :radio trust if it's yours with a new key."
 			for _, l := range strings.Split(renderWidth.Wrap(warn, w, " "), "\n") {
 				out = append(out, th.Fg(th.Red, true).Render(l))
 			}
@@ -289,7 +289,7 @@ func (m *Model) promptLines(ct radio.Contact, sess *admin.Session, w, rows int) 
 		case note != "":
 			out = append(out, th.Fg(th.Yellow, false).Render(clip(note, w)), "")
 		}
-		return append(out, th.Fg(th.Dim, false).Render("enter log in · leave it empty to log in as a guest · esc cancel"))
+		return append(out, th.Fg(th.Dim, false).Render("enter sign in · leave blank to sign in as a guest · esc cancel"))
 	case promptEdit:
 		st := m.settingRows(sess)[a.setSel]
 		out := []string{th.Fg(th.Muted, true).Render("EDIT " + strings.ToUpper(st.Label)), "", field(st.Key, st.Kind == admin.KindPassword), ""}
@@ -299,7 +299,7 @@ func (m *Model) promptLines(ct radio.Contact, sess *admin.Session, w, rows int) 
 		return append(out, th.Fg(th.Dim, false).Render("enter stage the change · it's sent when you apply with s · esc cancel"))
 	case promptRegion:
 		return []string{th.Fg(th.Muted, true).Render("NEW REGION UNDER " + strings.ToUpper(sess.Regions[a.regSel].Name)), "", field("name", false), "",
-			th.Fg(th.Dim, false).Render("enter add it with flood allowed · esc cancel")}
+			th.Fg(th.Dim, false).Render("enter add region (broadcasts allowed) · esc cancel")}
 	case promptDiff:
 		return m.diffLines(ct, w)
 	case promptConfirm:
@@ -424,12 +424,12 @@ func (m *Model) statusLines(ct radio.Contact, sess *admin.Session, w int) []stri
 			m.batteryText(ct.Key, radio.Battery{MilliVolts: uint16(roll(float64(old.BattMilliVolts), float64(cur.BattMilliVolts)))}, true) + " " +
 			m.spark(batt, min(24, w/4), latest.At) +
 			"   " + label("Queue") + val(fmt.Sprint(cur.TxQueueLen)),
-		label("Noise floor") + val(fmt.Sprintf("%-6.0f", roll(float64(old.NoiseFloor), float64(cur.NoiseFloor)))) +
+		label("Background noise") + val(fmt.Sprintf("%-6.0f", roll(float64(old.NoiseFloor), float64(cur.NoiseFloor)))) +
 			label("Last RSSI") + val(fmt.Sprintf("%-6d", cur.LastRSSI)) + label("Last SNR") + th.Fg(th.SNR(snr), true).Render(fmt.Sprintf("%-6.1f", snr)) +
-			label("Airtime") + val(fmt.Sprintf("tx %.1f%% rx %.1f%%", float64(cur.AirTimeSecs)/float64(up)*100, rxAir)),
-		label("Packets ") + label("rx") + num(old.PacketsRecv, cur.PacketsRecv) + label("  tx") + num(old.PacketsSent, cur.PacketsSent) +
-			label("  flood fwd") + num(old.SentFlood, cur.SentFlood) + label("  direct fwd") + num(old.SentDirect, cur.SentDirect) +
-			label("  dupes") + num(uint32(old.FloodDups)+uint32(old.DirectDups), uint32(cur.FloodDups)+uint32(cur.DirectDups)),
+			label("Airtime") + val(fmt.Sprintf("sent %.1f%% heard %.1f%%", float64(cur.AirTimeSecs)/float64(up)*100, rxAir)),
+		label("Packets ") + label("received") + num(old.PacketsRecv, cur.PacketsRecv) + label("  sent") + num(old.PacketsSent, cur.PacketsSent) +
+			label("  broadcast fwd") + num(old.SentFlood, cur.SentFlood) + label("  direct fwd") + num(old.SentDirect, cur.SentDirect) +
+			label("  duplicates") + num(uint32(old.FloodDups)+uint32(old.DirectDups), uint32(cur.FloodDups)+uint32(cur.DirectDups)),
 	}
 	if latest.Room != nil {
 		out = append(out, label("Room    ")+label("posted")+val(fmt.Sprint(latest.Room.Posted))+label("  pushed")+val(fmt.Sprint(latest.Room.PostPushes)))
@@ -438,7 +438,7 @@ func (m *Model) statusLines(ct radio.Contact, sess *admin.Session, w int) []stri
 		if latest.Stats.RecvErrors > 0 {
 			errs = th.Fg(th.Yellow, true)
 		}
-		out = append(out, label("Errors  ")+label("rx")+errs.Render(commas(int(latest.Stats.RecvErrors))))
+		out = append(out, label("Errors  ")+label("receive")+errs.Render(commas(int(latest.Stats.RecvErrors))))
 	}
 	for i := range out {
 		out[i] = clip(out[i], w)
@@ -525,7 +525,7 @@ func (m *Model) settingsLines(sess *admin.Session, w, rows int) []string {
 	}
 	var out []string
 	if n := len(sess.Pending); n > 0 {
-		out = append(out, th.Fg(th.Yellow, true).Render(fmt.Sprintf("%d CHANGES STAGED", n))+th.Fg(th.Dim, false).Render("  ·  s reviews and applies them"))
+		out = append(out, th.Fg(th.Yellow, true).Render(strings.ToUpper(plural(n, "change"))+" STAGED")+th.Fg(th.Dim, false).Render("  ·  press s to review and apply"))
 	}
 	out = append(out, m.appliedLines(sess, w)...)
 	room := rows - len(out) - 3
@@ -560,7 +560,7 @@ func (m *Model) settingsLines(sess *admin.Session, w, rows int) []string {
 			flags += th.Fg(th.Yellow, false).Render(" ⟳")
 		}
 		if st.ReadOnly {
-			flags += th.Fg(th.Dim, false).Render(" ro")
+			flags += th.Fg(th.Dim, false).Render(" read-only")
 		}
 		name := fmt.Sprintf("  %-*s", labelW, clip(st.Label, labelW))
 		if l.i == a.setSel {
@@ -689,9 +689,9 @@ func (m *Model) regionLines(sess *admin.Session, w, rows int) []string {
 		if len(out) >= rows-3 {
 			break
 		}
-		flood := th.Fg(th.Green, false).Render("flood allowed")
+		flood := th.Fg(th.Green, false).Render("broadcast allowed")
 		if !r.Flood {
-			flood = th.Fg(th.Red, false).Render("flood denied")
+			flood = th.Fg(th.Red, false).Render("broadcast blocked")
 		}
 		home := ""
 		if r.Home {
@@ -719,9 +719,9 @@ func (m *Model) telemetryLines(sess *admin.Session, w int) []string {
 	th := m.th
 	if sess.TelemetryAt.IsZero() {
 		if m.pendingJob(sess.Key, admin.JobTelemetry) || m.admin.Queued() > 0 {
-			return []string{m.waiting("asking for telemetry…")}
+			return []string{m.waiting("asking for sensor readings…")}
 		}
-		return []string{th.Fg(th.Dim, false).Render("Press u to ask for its sensor readings.")}
+		return []string{th.Fg(th.Dim, false).Render("Press u to check sensor readings.")}
 	}
 	var out []string
 	for _, r := range sess.Telemetry {
@@ -823,5 +823,5 @@ func (m *Model) roomLine(w int) string {
 	if has && sess.State == admin.LoggingIn {
 		return clip(m.authBadge(sess, true), w)
 	}
-	return clip(th.Fg(th.Yellow, false).Render("Not logged in: the room won't send you posts or accept yours. ")+th.Fg(th.Cyan, true).Render("L")+th.Fg(th.Dim, false).Render(" logs in"), w)
+	return clip(th.Fg(th.Yellow, false).Render("Not signed in: the room won't send you posts or accept yours. ")+th.Fg(th.Cyan, true).Render("L")+th.Fg(th.Dim, false).Render(" sign in"), w)
 }

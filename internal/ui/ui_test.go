@@ -131,7 +131,7 @@ func TestBootThenMainScreen(t *testing.T) {
 		m, c := newTestModel(t, motion.Full, size[0], size[1])
 		boot(m, c)
 		got := plain(screen(t, m))
-		for _, want := range []string{"LINK SEQUENCE", "LINK", "[ OK ]", "LINK ESTABLISHED"} {
+		for _, want := range []string{"CONNECTING", "LINK", "[ OK ]", "CONNECTED"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%v boot screen missing %q:\n%s", size, want, got)
 			}
@@ -146,7 +146,7 @@ func TestBootThenMainScreen(t *testing.T) {
 		send(m, c, 0, radio.Log{Text: "PATH UPDATED  Alice → A3", Tone: radio.ToneOK})
 		tick(m, c, 2*time.Second)
 		got = plain(screen(t, m))
-		for _, want := range []string{"MeshCore-k4", "Heltec V4", "869.618 SF8 BW62.5", "LINKED", "1 CHATS", "SYSTEM LOG", "PATH UPDATED", "SNR +7.25"} {
+		for _, want := range []string{"MeshCore-k4", "Heltec V4", "869.618 SF8 BW62.5", "CONNECTED", "1 CHATS", "EVENT LOG", "PATH UPDATED", "SNR +7.25"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%v main screen missing %q:\n%s", size, want, got)
 			}
@@ -165,7 +165,7 @@ func TestTabsDebugAndMotionOff(t *testing.T) {
 	m.Update(tea.KeyPressMsg{Code: '4', Text: "4"})
 	m.Update(tea.KeyPressMsg{Code: tea.KeyF12})
 	got := plain(screen(t, m))
-	for _, want := range []string{"PACKETS", "FRAMES", "DEVICE_QUERY", "16 03"} {
+	for _, want := range []string{"PACKETS", "RAW RADIO LOG", "DEVICE_QUERY", "16 03"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q:\n%s", want, got)
 		}
@@ -182,7 +182,7 @@ func TestFailedBootStopsTicking(t *testing.T) {
 	send(m, c, 100*time.Millisecond, radio.BootStep{Key: "link", Label: "LINK", Detail: "no such port", State: radio.StepFail})
 	send(m, c, 0, radio.Fatal{Err: errors.New("open serial port: no such file")})
 	tick(m, c, 2*time.Second)
-	if got := plain(screen(t, m)); !strings.Contains(got, "[FAIL]") || !strings.Contains(got, "r retry") {
+	if got := plain(screen(t, m)); !strings.Contains(got, "[FAIL]") || !strings.Contains(got, "r try again") {
 		t.Errorf("failed boot screen:\n%s", got)
 	}
 	if m.animating() {
@@ -532,7 +532,7 @@ func TestVersionShows(t *testing.T) {
 	if !strings.Contains(h.screen(), "HELP · meshcore-tui v1.2.3") {
 		t.Errorf("help title doesn't carry the version:\n%s", h.screen())
 	}
-	if !strings.Contains(strings.Join(h.m.logo(h.m.now), "\n"), "companion radio console · v1.2.3") {
+	if !strings.Contains(strings.Join(h.m.logo(h.m.now), "\n"), "MeshCore radio app · v1.2.3") {
 		t.Error("the logo doesn't carry the version")
 	}
 }

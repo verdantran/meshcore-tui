@@ -235,23 +235,23 @@ func (m *Model) mapMsg(msg tea.Msg) tea.Cmd {
 	case mapLoadedMsg:
 		mv.world, mv.detail, mv.loading = msg.world, msg.detail, false
 		if msg.err != nil {
-			mv.note, mv.noteBad = "street detail couldn't be read ("+msg.err.Error()+"); d downloads it again", true
+			mv.note, mv.noteBad = "street map couldn't be read ("+msg.err.Error()+"); press d to download again", true
 		}
 	case detailFetchedMsg:
 		mv.fetching, mv.cancel = false, nil
 		switch {
 		case errors.Is(msg.err, context.Canceled):
-			mv.note, mv.noteBad = "download stopped; d carries on from where it got to", false
+			mv.note, mv.noteBad = "download paused; press d to resume", false
 		case msg.err != nil:
-			mv.note, mv.noteBad = "street detail: "+msg.err.Error()+"; d tries again", true
+			mv.note, mv.noteBad = "street map download failed: "+msg.err.Error()+"; press d to try again", true
 		default:
 			if err := msg.detail.Save(m.detailPath()); err != nil {
-				mv.note, mv.noteBad = "street detail couldn't be saved: "+err.Error(), true
+				mv.note, mv.noteBad = "street map couldn't be saved: "+err.Error(), true
 				return nil
 			}
 			m.fetcher().ClearCache()
 			mv.detail, mv.cacheKey = msg.detail, ""
-			mv.note, mv.noteBad = fmt.Sprintf("street detail added: %d tiles, %.1f MB downloaded", msg.tiles, float64(msg.bytes)/1e6), false
+			mv.note, mv.noteBad = fmt.Sprintf("street map added: %s, %.1f MB downloaded", plural(msg.tiles, "tile"), float64(msg.bytes)/1e6), false
 			m.addLog(m.now, "MAP  "+mv.note, radio.ToneOK)
 		}
 	}
@@ -275,7 +275,7 @@ func (m *Model) fetchDetail(all bool) tea.Cmd {
 	}
 	_, box, ok := mapview.MeshArea(m.placedPoints())
 	if !ok {
-		mv.note, mv.noteBad = "no node has a location yet, so there's no area to download", true
+		mv.note, mv.noteBad = "no radio has a location yet, so there's no area to download", true
 		return nil
 	}
 	tiles := mv.detail.Missing(box)
@@ -284,7 +284,7 @@ func (m *Model) fetchDetail(all bool) tea.Cmd {
 		tiles, base = append(mv.detail.Tiles, tiles...), nil
 	}
 	if len(tiles) == 0 {
-		mv.note, mv.noteBad = "street detail already covers your mesh", false
+		mv.note, mv.noteBad = "your street map already covers this area", false
 		return nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -1161,7 +1161,7 @@ func (m *Model) mapInfo(routes []mapview.Route, nodes []mapview.Node) string {
 	}
 	switch {
 	case mv.fetching:
-		return th.Fg(th.Yellow, false).Render(fmt.Sprintf("%s downloading street detail from OpenFreeMap: %d of %d tiles · esc stops",
+		return th.Fg(th.Yellow, false).Render(fmt.Sprintf("%s downloading street map from OpenFreeMap: %d of %d tiles · esc stops",
 			string(motion.RampRune(m.now)), mv.fetchDone.Load(), mv.fetchTotal))
 	case mv.note != "":
 		c := th.Green
@@ -1174,7 +1174,7 @@ func (m *Model) mapInfo(routes []mapview.Route, nodes []mapview.Node) string {
 		missing := mv.detail.Missing(box)
 		switch {
 		case mv.detail == nil:
-			return th.Fg(th.Cyan, false).Render(fmt.Sprintf("▸ press d to download street detail from OpenFreeMap: %s",
+			return th.Fg(th.Cyan, false).Render(fmt.Sprintf("▸ press d to download street map from OpenFreeMap: %s",
 				downloadSize(len(missing))))
 		case len(missing) > 0:
 			out := 0
@@ -1183,14 +1183,14 @@ func (m *Model) mapInfo(routes []mapview.Route, nodes []mapview.Node) string {
 					out++
 				}
 			}
-			return th.Fg(th.Cyan, false).Render(fmt.Sprintf("▸ %s outside your street detail · press d to download %d more from OpenFreeMap: %s",
-				plural(out, "node")+map[bool]string{true: " is", false: " are"}[out == 1], len(missing), downloadSize(len(missing))))
+			return th.Fg(th.Cyan, false).Render(fmt.Sprintf("▸ %s outside your street map · press d to download %d more from OpenFreeMap: %s",
+				plural(out, "radio")+map[bool]string{true: " is", false: " are"}[out == 1], len(missing), downloadSize(len(missing))))
 		}
 	} else {
-		return th.Fg(th.Dim, false).Render("No node has a location yet. Nodes appear as their adverts arrive with one.")
+		return th.Fg(th.Dim, false).Render("No radio has a location yet. Radios appear as they share their location, or when you place them on Contacts (l).")
 	}
 	if mv.event == "" {
-		return th.Fg(th.Dim, false).Render("Adverts and messages on open channels travel the map as they're heard.")
+		return th.Fg(th.Dim, false).Render("Announcements and public channel messages appear on the map as they're heard.")
 	}
 	text := mv.event
 	cursor := ""
@@ -1204,7 +1204,7 @@ func (m *Model) mapInfo(routes []mapview.Route, nodes []mapview.Node) string {
 }
 
 func mapCommand() command {
-	return command{name: "map", args: "[update|remove]", help: "go to the map; update downloads its street detail again, remove deletes it",
+	return command{name: "map", args: "[update|remove]", help: "open the map; update re-downloads the street map, remove deletes it",
 		complete: func(*Model) []string { return []string{"update", "remove"} },
 		run: func(m *Model, a []string) error {
 			if len(a) == 0 {
@@ -1214,7 +1214,7 @@ func mapCommand() command {
 			switch a[0] {
 			case "update":
 				if m.mapv.detail == nil {
-					return fmt.Errorf("there's no street detail yet; d on the map downloads it")
+					return fmt.Errorf("no street map downloaded yet; press d on the map to download one")
 				}
 				m.setTab(2)
 				m.queued = m.fetchDetail(true)
@@ -1222,7 +1222,7 @@ func mapCommand() command {
 				if err := m.removeDetail(); err != nil {
 					return err
 				}
-				m.addLog(m.now, "MAP  street detail deleted", radio.ToneInfo)
+				m.addLog(m.now, "MAP  street map deleted", radio.ToneInfo)
 			default:
 				return fmt.Errorf("map takes update or remove")
 			}

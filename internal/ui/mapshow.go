@@ -20,7 +20,7 @@ func (m *Model) mapToggles() []mapToggle {
 	}
 	return []mapToggle{
 		kind("▲ repeaters", mapview.KindRepeater),
-		kind("● companions", mapview.KindChat),
+		kind("● people (chat)", mapview.KindChat),
 		kind("■ room servers", mapview.KindRoom),
 		kind("● sensors and others", mapview.KindOther),
 		{label: "recent routes", on: l.Routes, flip: func() { l.Routes = !l.Routes }},
