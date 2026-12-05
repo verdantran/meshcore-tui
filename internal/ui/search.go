@@ -277,8 +277,8 @@ func fileName(name string) string {
 func exportVerdict(j judge) func(store.Message) string {
 	return func(msg store.Message) string {
 		v, _, _ := j.verdict(msg)
-		if v == "✓ signed" {
-			return "✓ signed by the pinned key"
+		if v == "✓ verified" {
+			return "✓ signed by trusted key"
 		}
 		return v
 	}
@@ -360,7 +360,7 @@ func (m *Model) exportDone(msg exportDoneMsg) {
 		m.fail("EXPORT  " + msg.err.Error())
 		return
 	}
-	m.addLog(m.now, fmt.Sprintf("EXPORTED  %d messages → %s", msg.n, msg.path), radio.ToneOK)
+	m.addLog(m.now, fmt.Sprintf("EXPORTED  %s → %s", plural(msg.n, "message"), msg.path), radio.ToneOK)
 }
 
 // mentionLabel shows @[name] as @name; the brackets are only there so names can hold spaces.

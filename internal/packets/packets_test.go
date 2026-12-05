@@ -122,7 +122,7 @@ func TestOtherTypesAndMalformed(t *testing.T) {
 		checkSpans(t, d)
 	}
 	ack := build(t, meshcore.RouteTypeDirect, meshcore.PayloadTypeAck, nil, []byte{0x33, 0x1A, 0x2E, 0x9F})
-	if d := Decode(ack, book); d.Summary != "ack 9F2E1A33" {
+	if d := Decode(ack, book); d.Summary != "delivery receipt 9F2E1A33" {
 		t.Errorf("ack = %q", d.Summary)
 	} else {
 		checkSpans(t, d)

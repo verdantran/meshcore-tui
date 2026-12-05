@@ -134,7 +134,7 @@ func (m *Model) channelKey(s string) (tea.Cmd, bool) {
 			in := strings.TrimSpace(c.chanInput.text)
 			if c.chanStage == chanName && !strings.HasPrefix(in, "#") && !strings.HasPrefix(in, chat.ChannelLinkPrefix) && in != "" && !chat.IsPublicName(in) {
 				if len(untrusted.Name(in)) > 31 {
-					m.fail("CHANNEL  a channel name is at most 31 bytes") // said now, not after the secret's typed
+					m.fail("CHANNEL  a channel name can be at most 31 characters (31 bytes)") // said now, not after the secret's typed
 					return nil, true
 				}
 				c.chanName, c.chanInput, c.chanStage = in, lineEdit{}, chanSecret
@@ -166,7 +166,7 @@ func (m *Model) channelKey(s string) (tea.Cmd, bool) {
 				m.fail("RENAME  a private channel's name can't be empty or start with #")
 				return nil, true
 			case len(name) > 31:
-				m.fail("RENAME  a channel name is at most 31 bytes")
+				m.fail("RENAME  a channel name can be at most 31 characters (31 bytes)")
 				return nil, true
 			}
 			if other, ok := m.chat.ChannelNamed(name, c.shareCh.Idx); ok {
@@ -243,8 +243,8 @@ func (m *Model) startAddChannel(name string) {
 func (m *Model) addPreview(w int) []string {
 	th := m.th
 	out := []string{th.Fg(th.Muted, true).Render("ADD A CHANNEL") + th.Fg(th.Dim, false).Render(fmt.Sprintf("  ·  %d of %d slots used", len(m.chat.Channels()), m.slots())), ""}
-	for _, text := range []string{"Join a public hashtag channel by its name, like #bristol, join a private one with its secret or a link someone shared, or make a new private channel to share.",
-		"Picking a message that mentions a #channel you're not in offers J to join it, and ctrl+k finds #names too."} {
+	for _, text := range []string{"Join a public #hashtag channel by name (like #bristol), join a private one with its secret code or a shared link, or create a new private channel to share.",
+		"Pick a message mentioning a #channel you're not in to join it with J, or use ctrl+k to search for #names."} {
 		for _, l := range strings.Split(renderWidth.Wrap(text, w, " "), "\n") {
 			out = append(out, th.Fg(th.Dim, false).Render(l))
 		}
@@ -268,24 +268,24 @@ func (m *Model) channelLines(w, rows int) []string {
 	switch c.chanStage {
 	case chanName:
 		out := []string{th.Fg(th.Muted, true).Render("ADD A CHANNEL") + th.Fg(th.Dim, false).Render(fmt.Sprintf("  ·  %d of %d slots used", len(m.chat.Channels()), m.slots())), "", field("channel"), ""}
-		out = append(out, wrap("#name joins a public hashtag channel: everyone who types the same name meets there, so it's open to anyone who guesses it.")...)
+		out = append(out, wrap("#name joins a public hashtag channel — anyone who types the same name joins the same room.")...)
 		out = append(out, "")
-		out = append(out, wrap("Public rejoins the Public channel every radio starts with.")...)
+		out = append(out, wrap("Public rejoins the default Public channel that every radio starts with.")...)
 		out = append(out, "")
-		out = append(out, wrap("A plain name joins or makes a private channel; you'll be asked for its secret next. A pasted "+chat.ChannelLinkPrefix+"… link joins straight away.")...)
+		out = append(out, wrap("Any other name joins or creates a private channel (you'll enter its secret code next). Pasting a "+chat.ChannelLinkPrefix+"… link joins straight away.")...)
 		return append(out, "", th.Fg(th.Dim, false).Render("enter continue · esc cancel"))
 	case chanSecret:
 		out := []string{th.Fg(th.Muted, true).Render("SECRET FOR " + strings.ToUpper(c.chanName)), "", field("secret"), ""}
-		out = append(out, wrap("Paste the secret someone shared with you, as 32 hex characters or base64. Leave it empty to make a new private channel with a random secret, which you can then share.")...)
+		out = append(out, wrap("Paste the secret code someone shared with you (32 hex characters or base64). Leave it blank to create a new private channel with a random secret you can share.")...)
 		return append(out, "", th.Fg(th.Dim, false).Render("enter add it · esc cancel"))
 	case chanRename:
 		out := []string{th.Fg(th.Muted, true).Render("RENAME " + strings.ToUpper(c.shareCh.Name)), "", field("name"), ""}
-		out = append(out, wrap("The name is only for you: the secret is what decides who's in the channel, so others can call it something else.")...)
+		out = append(out, wrap("This name is only shown to you. The secret code decides who's in the channel, so others can name it differently.")...)
 		return append(out, "", th.Fg(th.Dim, false).Render("enter rename it · esc cancel"))
 	case chanRemove:
 		return []string{th.Fg(th.Red, true).Render("LEAVE " + strings.ToUpper(c.shareCh.Name)), "",
-			th.Fg(th.Text, false).Render("Remove it from the radio? Its message history here is deleted too."), "",
-			th.Fg(th.Dim, false).Render("You can join again later with its name or secret. y leave · any other key cancel")}
+			th.Fg(th.Text, false).Render("Remove this channel from your radio? Its saved chat history here will also be deleted."), "",
+			th.Fg(th.Dim, false).Render("You can rejoin later with its name or secret. y leave · any other key cancel")}
 	}
 	return m.channelShareLines(w, rows)
 }
@@ -294,14 +294,14 @@ func (m *Model) channelShareLines(w, rows int) []string {
 	th, ch := m.th, m.chats.shareCh
 	link := chat.ChannelLink(ch)
 	out := []string{th.Fg(th.Muted, true).Render("SHARE "+strings.ToUpper(ch.Name)) + th.Fg(th.Dim, false).Render("  ·  y copy the link · any other key close"), ""}
-	note := "Anyone with this secret can read and post in the channel."
+	note := "Anyone with this secret code can read and post in the channel."
 	switch {
 	case chat.IsPublic(ch):
-		note = "This is the Public channel, which every MeshCore radio starts with; its secret is no secret."
+		note = "This is the default Public channel that every MeshCore radio starts with — anyone can read it."
 	case chat.IsHashtag(ch):
-		note = "A hashtag channel's secret comes from its name, so sharing the name " + ch.Name + " is enough."
+		note = "A hashtag channel's secret comes from its name, so just sharing " + ch.Name + " is enough."
 	case chat.IsOpen(ch):
-		note = "Anyone can work out this secret, so anyone can read this channel, whoever you share it with."
+		note = "This secret is easy to guess, so anyone nearby can read this channel."
 	}
 	code := qrLines(link)
 	linkRows := strings.Split(renderWidth.Hardwrap(link, w, false), "\n")

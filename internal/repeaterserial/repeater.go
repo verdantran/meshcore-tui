@@ -20,7 +20,7 @@ import (
 	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
 
-var ErrConsoleOnly = errors.New("this is a repeater's own console; messaging and contacts need a companion radio")
+var ErrConsoleOnly = errors.New("you're connected directly to a repeater over USB; chats and contacts need your own companion radio")
 
 const (
 	cmdTimeout   = 10 * time.Second
@@ -45,7 +45,7 @@ type Repeater struct {
 	once   sync.Once
 }
 
-var errNotRepeater = fmt.Errorf("%w; for a companion radio, choose companion mode on the connect screen", ErrNoAnswer)
+var errNotRepeater = fmt.Errorf("%w; if this is your own radio, switch to Companion mode on the connect screen", ErrNoAnswer)
 
 // coord reads a latitude or longitude, or 0, which means none, if it isn't a real one.
 func coord(s string, limit float64) float64 {

@@ -36,7 +36,7 @@ func TestContactsOverlaysRender(t *testing.T) {
 	h.pick("Alice")
 
 	h.keys("p")
-	has(t, h.screen(), "SET ROUTE TO ALICE", "me › A3 › 1E › Alice", "shares its hash with")
+	has(t, h.screen(), "SET ROUTE TO ALICE", "me › A3 › 1E › Alice", "shares its short ID with")
 	h.key(tea.KeyBackspace)
 	h.key(tea.KeyBackspace)
 	has(t, h.screen(), "in direct range")
@@ -64,14 +64,14 @@ func TestContactsOverlaysRender(t *testing.T) {
 	has(t, h.screen(), "AUTO-ADD", "[x] Repeaters", "Hop limit: no limit")
 	h.keys("jjjjj")
 	h.keys("++")
-	has(t, h.screen(), "up to 1 hops away")
+	has(t, h.screen(), "up to 1 hop away")
 	h.keys("-")
 	has(t, h.screen(), "direct neighbours only")
 	h.keys("kkk")
 	h.key(tea.KeyEscape)
 
 	h.keys("P")
-	has(t, h.screen(), "PRUNE CONTACTS", "least recently heard")
+	has(t, h.screen(), "CLEAN UP CONTACTS", "oldest contacts")
 	h.key(tea.KeyEscape)
 
 	// Share on a terminal too small for the code.
@@ -113,9 +113,9 @@ func TestContactsSortFilterAndErrors(t *testing.T) {
 	ct := h.contact("Alice")
 	ct.PathLen, ct.Path = -1, nil
 	h.m.chat.ContactUpdated(ct)
-	has(t, h.screen(), "needs a stored route")
+	has(t, h.screen(), "needs a saved route")
 	h.keys("t")
-	has(t, h.m.log[len(h.m.log)-1].text, "has no stored route")
+	has(t, h.m.log[len(h.m.log)-1].text, "has no saved route")
 
 	// Radio errors on each contact call show up in the log.
 	for _, msg := range []tea.Msg{
@@ -175,7 +175,7 @@ func TestChatEdges(t *testing.T) {
 	_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	follow(t, m, c, cmd, false)
 	tick(m, c, time.Second)
-	has(t, plain(screen(t, m)), "[FAIL] not delivered after 1 tries")
+	has(t, plain(screen(t, m)), "[FAIL] not delivered after 1 try")
 	r.failSend = nil
 
 	// Pending and retrying states, as they'd be mid-flight.
@@ -189,7 +189,7 @@ func TestChatEdges(t *testing.T) {
 		t.Error("a retry says which try")
 	}
 	cur.State, cur.Flood, cur.Attempts = 2, true, 3
-	if !strings.Contains(m.messageMeta(cur), "awaiting ack · flood · try 3") {
+	if !strings.Contains(m.messageMeta(cur), "waiting for receipt · broadcast · try 3") {
 		t.Error("awaiting ack over flood")
 	}
 	cur.Convo = "ch:0"
@@ -313,7 +313,7 @@ func TestConnectScreenKeys(t *testing.T) {
 	m.Init()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	// Every key shows, wrapping to a second line rather than cutting the last ones off.
-	has(t, plain(screen(t, m)), "SELECT LINK", "/dev/cu.a", "TCP", "SIM", "T theme", "q quit")
+	has(t, plain(screen(t, m)), "CONNECT TO A RADIO", "/dev/cu.a", "TCP", "SIM", "T theme", "q quit")
 	typeKeys(m, "jkjr") // down, up, down, rescan
 	if m.connect.items[m.connect.sel].Kind != "TCP" {
 		t.Fatalf("selection = %+v", m.connect.items[m.connect.sel])
@@ -322,7 +322,7 @@ func TestConnectScreenKeys(t *testing.T) {
 	key(m, tea.KeyEnter)
 	typeKeys(m, "10.0.0.4 x") // host names have no spaces, so the space is ignored
 	key(m, tea.KeyBackspace)
-	has(t, plain(screen(t, m)), "10.0.0.4█", "type a host")
+	has(t, plain(screen(t, m)), "10.0.0.4█", "IP address or host")
 	key(m, tea.KeyEscape)
 	key(m, tea.KeyEnter)
 	key(m, tea.KeyEnter)
@@ -358,14 +358,14 @@ func TestShellEventsAndKeys(t *testing.T) {
 	tick(m, c, time.Second) // let the header finish sliding in
 	send(m, c, 0, radio.Lost{Err: errors.New("unplugged")})
 	tick(m, c, time.Second)
-	has(t, plain(screen(t, m)), "RECONNECTING", "LINK LOST")
+	has(t, plain(screen(t, m)), "RECONNECTING", "CONNECTION LOST")
 	send(m, c, 0, radio.Restored{})
 	send(m, c, 0, radio.Battery{MilliVolts: 3800})
 	send(m, c, 0, radio.Transmit{What: "SEND_SELF_ADVERT"})
 	tick(m, c, time.Second)
-	has(t, plain(screen(t, m)), "LINKED", "3.80V ███░░▌ 60%")
+	has(t, plain(screen(t, m)), "CONNECTED", "3.80V ███░░▌ 60%")
 	m.linked = linkDown
-	has(t, plain(screen(t, m)), "DOWN")
+	has(t, plain(screen(t, m)), "DISCONNECTED")
 	m.linked = linkUp
 
 	for i := 0; i < 600; i++ {
@@ -504,7 +504,7 @@ func TestInspectorAndSearchKeys(t *testing.T) {
 		h.hear(channelPacket(t, h, "Public", "Bob", fmt.Sprintf("test %d", i), []byte{0xA3}), float32(i))
 	}
 	h.hear([]byte{0x15}, 0) // malformed: not shown
-	has(t, h.screen(), "1 OTHERS NOT SHOWN")
+	has(t, h.screen(), "1 HIDDEN")
 	h.keys("/test 0")
 	h.key(tea.KeyBackspace)
 	h.key(tea.KeyEnter)

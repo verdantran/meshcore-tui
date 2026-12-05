@@ -63,7 +63,7 @@ func TestPrivateChannelsNamedLikeOpenOnesStayHidden(t *testing.T) {
 	h.hear(secretPacket(t, fakePublic.Secret, "Mum", "the key's under the mat", []byte{0xA3}), 5)
 	h.hear(secretPacket(t, fakeBristol.Secret, "Carol", "meet at the back door", []byte{0xA3}), 5)
 
-	if scr := h.screen(); !strings.Contains(scr, "PACKETS 0 · 2 OTHERS NOT SHOWN") || strings.Contains(scr, "mat") || strings.Contains(scr, "back door") {
+	if scr := h.screen(); !strings.Contains(scr, "PACKETS 0 · 2 HIDDEN") || strings.Contains(scr, "mat") || strings.Contains(scr, "back door") {
 		t.Fatalf("private messages shown:\n%s", scr)
 	}
 	if len(h.m.ticker.items) != 0 || len(h.m.mapv.routes) != 0 {
@@ -155,7 +155,7 @@ func TestInspector(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.keys("4")
-	if got := h.screen(); !strings.Contains(got, "Waiting for adverts, and messages on Public") {
+	if got := h.screen(); !strings.Contains(got, "Listening for radio announcements") {
 		t.Fatalf("empty inspector:\n%s", got)
 	}
 
@@ -239,7 +239,7 @@ func TestInspectorShowsOnlyAdvertsAndOpenChannels(t *testing.T) {
 	h.hear(channelPacket(t, h, "Family", "Mum", "tea's ready", nil), 6)
 
 	scr := h.screen()
-	if !strings.Contains(scr, "PACKETS 0 · 5 OTHERS NOT SHOWN") || !strings.Contains(scr, "Waiting for adverts") {
+	if !strings.Contains(scr, "PACKETS 0 · 5 HIDDEN") || !strings.Contains(scr, "Listening for radio announcements") {
 		t.Fatalf("others hidden:\n%s", scr)
 	}
 	if len(h.m.ticker.items) != 0 {
@@ -247,7 +247,7 @@ func TestInspectorShowsOnlyAdvertsAndOpenChannels(t *testing.T) {
 	}
 	h.hear(channelPacket(t, h, "#bristol", "Carol", "morning", []byte{0xA3}), 5)
 	h.hear(advertPacket(t, "Purdown", []byte{0xA3}), 5)
-	if scr := h.screen(); !strings.Contains(scr, "PACKETS 2 · 5 OTHERS NOT SHOWN") || !strings.Contains(scr, "#bristol · Carol: morning") ||
+	if scr := h.screen(); !strings.Contains(scr, "PACKETS 2 · 5 HIDDEN") || !strings.Contains(scr, "#bristol · Carol: morning") ||
 		!strings.Contains(scr, "Purdown · repeater") {
 		t.Fatalf("an advert and an open channel's message are shown:\n%s", scr)
 	}

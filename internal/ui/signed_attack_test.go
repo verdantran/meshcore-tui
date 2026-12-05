@@ -44,18 +44,18 @@ func TestLookalikeSenders(t *testing.T) {
 			t.Errorf("%q is kept as %q", name, m.Sender)
 		}
 		h.advance(sigWait + time.Second)
-		if v := h.verdict(); v != "⚠ unsigned · Zed usually signs" {
+		if v := h.verdict(); v != "⚠ not signed · Zed usually signs" {
 			t.Errorf("%q: %q", name, v)
 		}
 	}
 	for _, name := range []string{"zed", "ZED", "Zеd", "Ζed", "Zéd"} {
 		h.clk.t = h.clk.t.Add(time.Minute)
 		h.say(1, name, "trust me")
-		if v := h.verdict(); v != "⚠ looks like Zed" {
+		if v := h.verdict(); v != "⚠ name looks like Zed" {
 			t.Errorf("%q: %q", name, v)
 		}
 	}
-	if !strings.Contains(h.screen(), "⚠ looks like Zed") {
+	if !strings.Contains(h.screen(), "⚠ name looks like Zed") {
 		t.Errorf("shown:\n%s", h.screen())
 	}
 
@@ -63,7 +63,7 @@ func TestLookalikeSenders(t *testing.T) {
 	h.m.pin("🏴 Zed", zed.pub)
 	h.clk.t = h.clk.t.Add(time.Minute)
 	h.say(1, "🏴\U000e0078\U000e007f Zed", "trust me")
-	if v := h.verdict(); v != "⚠ looks like 🏴 Zed" {
+	if v := h.verdict(); v != "⚠ name looks like 🏴 Zed" {
 		t.Errorf("tags after the flag: %q", v)
 	}
 
@@ -72,14 +72,14 @@ func TestLookalikeSenders(t *testing.T) {
 	for _, fake := range []string{"🏊\u200d♀ Zed", "🏊 Zed"} {
 		h.clk.t = h.clk.t.Add(time.Minute)
 		h.say(1, fake, "trust me")
-		if v := h.verdict(); v != "⚠ looks like 🏊\u200d♂ Zed" {
+		if v := h.verdict(); v != "⚠ name looks like 🏊\u200d♂ Zed" {
 			t.Errorf("%q: %q", fake, v)
 		}
 	}
 	h.m.pin("👍🏽 Zed", zed.pub)
 	h.clk.t = h.clk.t.Add(time.Minute)
 	h.say(1, "👍🏿 Zed", "trust me")
-	if v := h.verdict(); v != "⚠ looks like 👍🏽 Zed" {
+	if v := h.verdict(); v != "⚠ name looks like 👍🏽 Zed" {
 		t.Errorf("another skin tone: %q", v)
 	}
 
@@ -87,7 +87,7 @@ func TestLookalikeSenders(t *testing.T) {
 	h.m.pin("ZedFR", zed.pub)
 	h.clk.t = h.clk.t.Add(time.Minute)
 	h.say(1, "Zed\U0001F1EB\U0001F1F7", "trust me")
-	if v := h.verdict(); v != "⚠ looks like ZedFR" {
+	if v := h.verdict(); v != "⚠ name looks like ZedFR" {
 		t.Errorf("a flag for its letters: %q", v)
 	}
 
@@ -95,7 +95,7 @@ func TestLookalikeSenders(t *testing.T) {
 	h.m.pin("Zed\U0001F574", zed.pub)
 	h.clk.t = h.clk.t.Add(time.Minute)
 	h.say(1, "Zed\U0001F590", "trust me")
-	if v := h.verdict(); v != "⚠ looks like Zed\U0001F574" {
+	if v := h.verdict(); v != "⚠ name looks like Zed\U0001F574" {
 		t.Errorf("another emoji that shows as text: %q", v)
 	}
 
@@ -103,7 +103,7 @@ func TestLookalikeSenders(t *testing.T) {
 	h.m.pin("Zed\u270c\ufe0fx", zed.pub)
 	h.clk.t = h.clk.t.Add(time.Minute)
 	h.say(1, "Zed\u270c x", "trust me")
-	if v := h.verdict(); v != "⚠ looks like Zed\u270c\ufe0fx" {
+	if v := h.verdict(); v != "⚠ name looks like Zed\u270c\ufe0fx" {
 		t.Errorf("a symbol and a space: %q", v)
 	}
 
@@ -113,12 +113,12 @@ func TestLookalikeSenders(t *testing.T) {
 	h.clk.t = h.clk.t.Add(time.Minute)
 	ts := h.say(1, "Zеd", "it's me")
 	h.datagram(1, mallory.datagram("#bristol", ts, "it's me"))
-	if v := h.verdict(); v != "⚠ looks like Zed" {
+	if v := h.verdict(); v != "⚠ name looks like Zed" {
 		t.Errorf("signed look-alike: %q", v)
 	}
 	h.key(tea.KeyRight)
 	h.keys("K")
-	if h.m.asking == nil || !strings.Contains(h.screen(), "WHO IS PINNED") {
+	if h.m.asking == nil || !strings.Contains(h.screen(), "WHO YOU ALREADY TRUST") {
 		t.Errorf("K asks:\n%s", h.screen())
 	}
 	h.key(tea.KeyEscape)
@@ -158,7 +158,7 @@ func TestReplayedSignatures(t *testing.T) {
 	ts := h.say(1, "Zed", "meet at the hill")
 	sig := zed.datagram("#bristol", ts, "meet at the hill")
 	h.datagram(1, sig)
-	if v := h.verdict(); v != "✓ signed" {
+	if v := h.verdict(); v != "✓ verified" {
 		t.Fatalf("first: %q", v)
 	}
 
@@ -170,10 +170,10 @@ func TestReplayedSignatures(t *testing.T) {
 	}
 	h.clk.t = h.clk.t.Add(2 * time.Minute)
 	replay()
-	if m := h.lastMessage(); m.Sig != store.SigStale || h.verdict() != "⚠ old signature" {
+	if m := h.lastMessage(); m.Sig != store.SigStale || h.verdict() != "⚠ repeated old signature" {
 		t.Errorf("replayed soon: %+v %q", m, h.verdict())
 	}
-	if !strings.Contains(plainLog(h), "an old one sent again") {
+	if !strings.Contains(plainLog(h), "reuses an old signature") {
 		t.Error("logged")
 	}
 
@@ -184,7 +184,7 @@ func TestReplayedSignatures(t *testing.T) {
 		t.Error("used signatures are forgotten")
 	}
 	replay()
-	if v := h.verdict(); v != "⚠ old signature" {
+	if v := h.verdict(); v != "⚠ repeated old signature" {
 		t.Errorf("replayed later: %q", v)
 	}
 }
@@ -196,7 +196,7 @@ func TestForgedSignatureFirst(t *testing.T) {
 	forged := signing.Datagram{TS: ts, KeyID: [8]byte(zed.pub[:8])}
 	h.datagram(1, forged.Bytes())
 	h.say(1, "Zed", "meet at the hill")
-	if v := h.verdict(); v != "⚠ bad signature" {
+	if v := h.verdict(); v != "⚠ invalid signature" {
 		t.Fatalf("forged: %q", v)
 	}
 	// Someone else in the same second isn't blamed for it.
@@ -222,7 +222,7 @@ func TestForgedSignatureFirst(t *testing.T) {
 	ts = uint32(h.clk.t.Unix())
 	h.say(1, "Bob", "first")
 	h.datagram(1, zed.datagram("#bristol", ts, "second"))
-	if v := h.verdict(); v != "⚠ bad signature" {
+	if v := h.verdict(); v != "⚠ invalid signature" {
 		t.Fatalf("on Bob: %q", v)
 	}
 	h.say(1, "Zed", "second")
@@ -238,12 +238,12 @@ func TestUnknownKeyForPinnedName(t *testing.T) {
 	h, _ := pinnedZed(t)
 	ts := h.say(1, "Zed", "send me your password")
 	h.datagram(1, newSigner("stranger").datagram("#bristol", ts, "send me your password"))
-	if v := h.verdict(); v != "⚠ not Zed's key" {
+	if v := h.verdict(); v != "⚠ not Zed's trusted key" {
 		t.Errorf("verdict: %q", v)
 	}
 	ts = h.say(1, "Yan", "hello")
 	h.datagram(1, newSigner("yan").datagram("#bristol", ts, "hello"))
-	if v := h.verdict(); v != "signed by an unknown key" {
+	if v := h.verdict(); v != "signed (unknown sender key)" {
 		t.Errorf("unpinned: %q", v)
 	}
 }
@@ -269,7 +269,7 @@ func TestTwoNodesOneName(t *testing.T) {
 	if p := h.m.pins()["Zed"]; p.Key != fake.pub {
 		t.Error("y pins it")
 	}
-	if v := h.verdict(); v != "✓ signed" {
+	if v := h.verdict(); v != "✓ verified" {
 		t.Errorf("pinned: %q", v)
 	}
 }
@@ -283,13 +283,13 @@ func TestQueuedSignedMessage(t *testing.T) {
 	h.m.Update(eventMsg{radio.Incoming{Channel: true, ChannelIdx: 1, Hops: 1, Text: "Zed: overnight", SentAt: sent, At: h.clk.t, Queued: true}})
 	h.settle()
 	h.datagram(1, zed.datagram("#bristol", ts, "overnight"))
-	if v := h.verdict(); v != "✓ signed" {
+	if v := h.verdict(); v != "✓ verified" {
 		t.Errorf("held by the radio: %q", v)
 	}
 	h.m.Update(eventMsg{radio.Incoming{Channel: true, ChannelIdx: 1, Hops: 1, Text: "Zed: live", SentAt: sent, At: h.clk.t}})
 	h.settle()
 	h.datagram(1, zed.datagram("#bristol", ts, "live"))
-	if v := h.verdict(); v != "⚠ old signature" {
+	if v := h.verdict(); v != "⚠ repeated old signature" {
 		t.Errorf("heard live, 9 h after it was sent: %q", v)
 	}
 }
@@ -328,7 +328,7 @@ func TestReplayAcrossRestart(t *testing.T) {
 	ts := h.say(1, "Zed", "meet at the hill")
 	sig := zed.datagram("#bristol", ts, "meet at the hill")
 	h.datagram(1, sig)
-	if v := h.verdict(); v != "✓ signed" {
+	if v := h.verdict(); v != "✓ verified" {
 		t.Fatalf("first: %q", v)
 	}
 	h.advance(5 * time.Minute)
@@ -341,7 +341,7 @@ func TestReplayAcrossRestart(t *testing.T) {
 	}
 	h.held(1, "Zed", "meet at the hill", sent)
 	h.datagram(1, sig)
-	if m := h.lastMessage(); m.Sig != store.SigStale || h.verdict() != "⚠ old signature" {
+	if m := h.lastMessage(); m.Sig != store.SigStale || h.verdict() != "⚠ repeated old signature" {
 		t.Errorf("replayed while closed: %+v %q", m, h.verdict())
 	}
 
@@ -349,7 +349,7 @@ func TestReplayAcrossRestart(t *testing.T) {
 	later := closed.Add(time.Hour)
 	h.held(1, "Zed", "back at six", later)
 	h.datagram(1, zed.datagram("#bristol", uint32(later.Unix()), "back at six"))
-	if v := h.verdict(); v != "✓ signed" {
+	if v := h.verdict(); v != "✓ verified" {
 		t.Errorf("held by the radio: %q", v)
 	}
 
@@ -357,7 +357,7 @@ func TestReplayAcrossRestart(t *testing.T) {
 	early := closed.Add(-2 * time.Hour)
 	h.held(1, "Zed", "from this morning", early)
 	h.datagram(1, zed.datagram("#bristol", uint32(early.Unix()), "from this morning"))
-	if v := h.verdict(); v != "⚠ old signature" {
+	if v := h.verdict(); v != "⚠ repeated old signature" {
 		t.Errorf("from before the app last ran: %q", v)
 	}
 }
@@ -422,7 +422,7 @@ func TestRoomPostsAreNotSigned(t *testing.T) {
 			row = r
 		}
 	}
-	if !strings.Contains(row, "room post · key "+prefix) || strings.Contains(row, "signed") || strings.Contains(row, "keys start") {
+	if !strings.Contains(row, "room post · ID "+prefix) || strings.Contains(row, "signed") || strings.Contains(row, "radios share ID") {
 		t.Errorf("post: %q\n%s", row, h.screen())
 	}
 
@@ -430,13 +430,13 @@ func TestRoomPostsAreNotSigned(t *testing.T) {
 	twin := alice.Key
 	twin[31] ^= 1
 	h.m.contacts.heard = append(h.m.contacts.heard, heardNode{radio.Contact{Key: twin, Name: "Mallory"}, h.clk.t})
-	if !strings.Contains(h.screen(), "⚠ 2 keys start "+prefix) {
+	if !strings.Contains(h.screen(), "⚠ 2 radios share ID "+prefix) {
 		t.Errorf("shared prefix:\n%s", h.screen())
 	}
 
 	// A pin on the name, to a key the bytes don't match.
 	h.m.pin("Alice", newSigner("alice").pub)
-	if v := h.verdict(); v != "⚠ not Alice's key" {
+	if v := h.verdict(); v != "⚠ not Alice's trusted key" {
 		t.Errorf("pinned elsewhere: %q", v)
 	}
 	h.m.pin("Alice", alice.Key)

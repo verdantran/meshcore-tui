@@ -214,22 +214,22 @@ func (m *Model) renderBoot() []string {
 			}
 			body = append(body, th.Fg(th.Red, true).Render(lead+l))
 		}
-		hint := "r retry · q quit"
+		hint := "r try again · q quit"
 		if m.opt.Ports != nil {
-			hint = "r retry · c choose another link · q quit"
+			hint = "r try again · c choose another radio · q quit"
 		}
 		body = append(body, th.Fg(th.Dim, false).Render(hint))
 	case !b.finished.IsZero():
-		body = append(body, "", th.Fg(th.Green, true).Render("● LINK ESTABLISHED"))
+		body = append(body, "", th.Fg(th.Green, true).Render("● CONNECTED"))
 	default:
-		body = append(body, "", th.Fg(th.Dim, false).Render(fmt.Sprintf("linking %s %s…", strings.ToLower(b.target.Kind), b.target.Addr)))
+		body = append(body, "", th.Fg(th.Dim, false).Render(fmt.Sprintf("connecting via %s to %s…", strings.ToLower(b.target.Kind), b.target.Addr)))
 	}
 
 	border := th.Magenta
 	if b.failed {
 		border = th.Red
 	}
-	box := m.panel("LINK SEQUENCE", body, inner+4, len(body)+2, border, true)
+	box := m.panel("CONNECTING", body, inner+4, len(body)+2, border, true)
 	logo := m.logo(b.start)
 	block := append(logo, "")
 	block = append(block, box...)
@@ -244,7 +244,7 @@ func (m *Model) logo(opened time.Time) []string {
 		word = motion.DecodeText(word, 0x5eed, motion.Progress(opened, logoDecodeDur, m.now))
 	}
 	rule := strings.Repeat("━", len([]rune(word)))
-	tagline := "companion radio console"
+	tagline := "MeshCore radio app"
 	if m.opt.Version != "" {
 		tagline += " · " + m.opt.Version
 	}

@@ -22,7 +22,7 @@ const ChannelLinkPrefix = "meshcore://channel/add?"
 
 const maxChannelName = 31 // the firmware's name field is 32 bytes with its terminator
 
-var ErrNoSlot = errors.New("every channel slot on the radio is in use; remove a channel first")
+var ErrNoSlot = errors.New("your radio's channel list is full; leave a channel first to make room")
 
 // ChannelPlan is a channel ready to write to the radio, and how it came about.
 type ChannelPlan struct {
@@ -59,7 +59,7 @@ func (s *Service) PlanChannel(name, secret string, slots int) (ChannelPlan, erro
 		}
 	case strings.HasPrefix(name, "#"):
 		if strings.ContainsAny(name[1:], " #") || len(name) < 2 {
-			return p, errors.New("a hashtag channel is # and one word, like #bristol")
+			return p, errors.New("a hashtag channel must be # followed by one word, like #bristol")
 		}
 		p = ChannelPlan{radio.Channel{Name: name, Secret: meshcore.DeriveHashtagPSK(name)}, "hashtag"}
 	case name == "":
@@ -83,7 +83,7 @@ func (s *Service) PlanChannel(name, secret string, slots int) (ChannelPlan, erro
 		}
 	}
 	if len(p.Channel.Name) > maxChannelName {
-		return p, fmt.Errorf("a channel name is at most %d bytes", maxChannelName)
+		return p, fmt.Errorf("a channel name can be at most %d characters (%d bytes)", maxChannelName, maxChannelName)
 	}
 	for _, c := range s.channels {
 		if c.Secret == p.Channel.Secret {
@@ -151,7 +151,7 @@ func ParseSecret(s string) ([16]byte, error) {
 		b, err = base64.StdEncoding.DecodeString(s)
 	}
 	if err != nil || len(b) != 16 {
-		return out, errors.New("a channel secret is 32 hex characters, or 16 bytes of base64")
+		return out, errors.New("a channel secret must be 32 hex characters or a base64 code")
 	}
 	copy(out[:], b)
 	return out, nil

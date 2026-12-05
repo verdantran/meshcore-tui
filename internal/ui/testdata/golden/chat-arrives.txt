@@ -1,8 +1,8 @@
 == 0s ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Public  channel · flood                                              ┃
+┃ CHANNELS                 │ ▌Public  channel · sent to everyone in range                          ┃
 ┃ ▌ # Public               │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -28,13 +28,13 @@
  0 packets heard · 2 contacts · 2 channels · theme neon · motion full
  [10:03:03] ▸ █
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 1dba0958c9d15e92
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles a0d90c1e450801a9
 == 160ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Public  channel · flood                                              ┃
+┃ CHANNELS                 │ ▌Public  channel · sent to everyone in range                          ┃
 ┃ ▌ # Public               │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -60,13 +60,13 @@ styles 1dba0958c9d15e92
  0 packets heard · 2 contacts · 2 channels · theme neon · motion full
  [10:03:03] ▸ MSG  Public · Zed: any█
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 9df9f9649c0c7494
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 95b97f32f4e47069
 == 320ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Public  channel · flood                                              ┃
+┃ CHANNELS                 │ ▌Public  channel · sent to everyone in range                          ┃
 ┃ ▌ # Public               │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -92,13 +92,13 @@ styles 9df9f9649c0c7494
  0 packets heard · 2 contacts · 2 channels · theme neon · motion full
  [10:03:03] ▸ MSG  Public · Zed: anyone on the hill tonigh█
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 0c4247b1ad46eee5
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 41791b69726cde06
 == 700ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.17.1 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌CHATS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ CHANNELS                 │ ▌Public  channel · flood                                              ┃
+┃ CHANNELS                 │ ▌Public  channel · sent to everyone in range                          ┃
 ┃ ▌ # Public               │                                                                       ┃
 ┃  # bristol               │                                                                       ┃
 ┃  + add a channel         │                                                                       ┃
@@ -124,5 +124,5 @@ styles 0c4247b1ad46eee5
  0 packets heard · 2 contacts · 2 channels · theme neon · motion full
  [10:03:03] ▸ MSG  Public · Zed: anyone on the hill tonight?
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles fdc12f6a74da07ab
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 69a2ae0893fc5d94

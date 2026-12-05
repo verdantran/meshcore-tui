@@ -415,7 +415,7 @@ func (m *Model) applyRestore() tea.Cmd {
 			step("options", err)
 		}
 		if chosen[backup.PartPin] {
-			step("BLE PIN", d.SetPin(ctx, *b.Pin))
+			step("Bluetooth pairing PIN", d.SetPin(ctx, *b.Pin))
 		}
 		if chosen[backup.PartChannels] {
 			n := 0
@@ -504,7 +504,7 @@ func (m *Model) partDetail(p backup.Part) string {
 		case backup.PartRadio:
 			return fmt.Sprintf("%s, %d dBm", paramsText(s.Radio), int(s.Self.TxPower))
 		case backup.PartOptions:
-			return "telemetry sharing, auto-add, path hash size, extra acks"
+			return "sharing settings, auto-add, hop ID size, extra receipts"
 		case backup.PartPin:
 			return "the Bluetooth pairing PIN"
 		case backup.PartChannels:
@@ -530,7 +530,7 @@ func (m *Model) partDetail(p backup.Part) string {
 		}
 		return to + ", as now"
 	case backup.PartOptions:
-		return "telemetry sharing, auto-add, path hash size, extra acks"
+		return "sharing settings, auto-add, hop ID size, extra receipts"
 	case backup.PartPin:
 		return "the Bluetooth pairing PIN"
 	case backup.PartChannels:

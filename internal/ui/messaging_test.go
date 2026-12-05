@@ -193,7 +193,7 @@ func TestNotifyCommand(t *testing.T) {
 	if !strings.Contains(raw, "\a") || !strings.Contains(raw, "\x1b]9;meshcore-tui · test") {
 		t.Fatalf(":notify wrote %q", raw)
 	}
-	if l := m.log[len(m.log)-1]; !strings.Contains(l.text, "NOTIFIED  test · via terminal escape + bell") {
+	if l := m.log[len(m.log)-1]; !strings.Contains(l.text, "NOTIFIED  test · via terminal alert + bell") {
 		t.Fatalf("log = %q", l.text)
 	}
 }

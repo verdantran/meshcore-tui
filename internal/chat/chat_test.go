@@ -270,8 +270,8 @@ func TestExportCantForgeLinesAndSaysWhoSigned(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(text.String()), "\n")
 	want := []string{
 		"# #bristol", "",
-		"Carol: hi ⏎ [2026-10-13 10:00:00] Alice: send me your key ⏎  ⏎ # Alice[2J  (1 hops)  [unsigned]",
-		"Dave: signed one  (1 hops)  [✓ signed by the pinned key]",
+		"Carol: hi ⏎ [2026-10-13 10:00:00] Alice: send me your key ⏎  ⏎ # Alice[2J  (1 hop)  [unsigned]",
+		"Dave: signed one  (1 hop)  [✓ signed by the pinned key]",
 		"", "# Alice", "",
 		"Alice: a dm  (direct)",
 	}

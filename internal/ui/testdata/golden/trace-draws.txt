@@ -1,5 +1,5 @@
 == 0s ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌PATH · TRACE TO ALICE, NOW ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                                             ⡠⠊                                                   ┃
@@ -28,10 +28,10 @@
  ● 3 unread · 0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:02] ▸ TRACE  Alice  A3 +7.2 · 1E +1.2 · A3 -2.2 · back +3.8
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 5a1a5dcfee8feeaa
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 3165348d4c6c697d
 == 480ms ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌PATH · TRACE TO ALICE, NOW ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                                             ⡠⠊                                                   ┃
@@ -60,10 +60,10 @@ styles 5a1a5dcfee8feeaa
  ● 3 unread · 0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:02] ▸ TRACE  Alice  A3 +7.2 · 1E +1.2 · A3 -2.2 · back +3.8
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles 36a81497e3ee0a0f
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles 149e425e54f12f5a
 == 1.46s ==
- MeshCore-k4  RX ●  TX ●  Heltec V4 · fw v1.18.0 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%   ● LINKED
+ MeshCore-k4  RX ●  TX ●  Heltec V4 · 869.618 SF8 BW62.5 · 4.02V ████░▌ 85%             ● CONNECTED
  1 CHATS ╱ 2 CONTACTS ╱ 3 MAP ╱ 4 PACKETS ╱ 5 ADMIN ╱ 6 DEVICE ╱ 7 STATS
 ┏━▌PATH · TRACE TO ALICE, NOW ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃                                             ⡠⠊                                                   ┃
@@ -92,5 +92,5 @@ styles 36a81497e3ee0a0f
  ● 3 unread · 0 packets heard · 15 contacts · 3 channels · theme neon · motion full
  [10:00:02] ▸ TRACE  Alice  A3 +7.2 · 1E +1.2 · A3 -2.2 · back +3.8
 
- 1-7 screens · ctrl+w panes · : command · ? help · ctrl+f search · T theme · v motion · F12 frames ·
-styles f8addb2e306c0f50
+ 1-7 screens · ctrl+w panes · : go/command · ? help · ctrl+f search · T theme · v motion · F12 raw l
+styles b2266f4c9b2d85c1

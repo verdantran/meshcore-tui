@@ -38,12 +38,12 @@ help = "Sets the node's clock; it only moves forwards."
 [[command]]
 group = "The node"
 words = "advert"
-help = "Sends an advert across the mesh now."
+help = "Announces this node across the whole mesh now."
 
 [[command]]
 group = "The node"
 words = "advert.zerohop"
-help = "Sends an advert to direct neighbours only."
+help = "Announces this node to direct neighbours only."
 
 [[command]]
 group = "The node"
@@ -257,7 +257,7 @@ help = "Uptime, battery and queue."
 group = "Statistics"
 words = "stats-radio"
 serial = true
-help = "Noise floor, signal and airtime."
+help = "Background noise, signal and airtime."
 
 [[command]]
 group = "Statistics"

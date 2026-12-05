@@ -77,7 +77,7 @@ func TestDeviceScreen(t *testing.T) {
 	h.keys("jk")
 
 	h.edit("name", "")
-	if !strings.Contains(h.lastLog(), "1 to 31 bytes") || h.m.device.prompt != devEdit {
+	if !strings.Contains(h.lastLog(), "1 to 31 characters") || h.m.device.prompt != devEdit {
 		t.Fatal("an empty name is refused and the editor stays open")
 	}
 	h.clear()
@@ -104,7 +104,7 @@ func TestDeviceScreen(t *testing.T) {
 	h.moveTo("advert1")
 	h.key(tea.KeyEnter)
 	h.reloaded()
-	if !strings.Contains(h.lastLog(), "ADVERT SENT  flood") {
+	if !strings.Contains(h.lastLog(), "ANNOUNCED  broadcast") {
 		t.Error("flood advert")
 	}
 	h.moveTo("advert0")
@@ -295,14 +295,14 @@ func TestDeviceSecurity(t *testing.T) {
 	h.clear()
 	h.typeLine("reboot")
 	h.until("reboot and back", func() bool {
-		return strings.Contains(h.screen(), "LINK RESTORED") || h.m.linked == linkUp && strings.Contains(plainLog(h), "LINK RESTORED")
+		return strings.Contains(h.screen(), "RECONNECTED") || h.m.linked == linkUp && strings.Contains(plainLog(h), "RECONNECTED")
 	})
 	h.until("re-read after the reboot", func() bool { return h.m.device.loaded })
 
 	h.moveTo("reset")
 	h.key(tea.KeyEnter)
 	h.typeLine("reset")
-	h.until("reset and back", func() bool { return strings.Count(plainLog(h), "LINK RESTORED") == 2 })
+	h.until("reset and back", func() bool { return strings.Count(plainLog(h), "RECONNECTED") == 2 })
 	h.until("defaults", func() bool { return h.m.device.loaded && h.m.device.s.Self.Name == "MeshCore-k4" })
 
 	// Any key but y cancels a y/n question, and esc closes the others.
@@ -365,7 +365,7 @@ func TestDeviceFailures(t *testing.T) {
 		t.Error("ahead")
 	}
 	h.keys("?")
-	if !strings.Contains(h.screen(), "radio changes and a new identity") {
+	if !strings.Contains(h.screen(), "radio changes and identity changes") {
 		t.Errorf("help:\n%s", h.screen())
 	}
 }
@@ -435,7 +435,7 @@ func TestStatsScreen(t *testing.T) {
 		t.Error("no time, no busy")
 	}
 	h.keys("?")
-	if !strings.Contains(h.screen(), "read every 5s") {
+	if !strings.Contains(h.screen(), "refresh every 5s") {
 		t.Errorf("help:\n%s", h.screen())
 	}
 }
@@ -538,7 +538,7 @@ func TestFramesPanelHidesSecrets(t *testing.T) {
 	cmd := companion.ImportPrivateKeyCommand{PrivateKey: [64]byte{0xDE, 0xAD, 0xBE, 0xEF}}.ToBytes()
 	h.m.Update(eventMsg{radio.CommandFrame(h.m.now, cmd)})
 	scr := h.screen()
-	if !strings.Contains(scr, "FRAMES") || !strings.Contains(scr, "18 ·· ·· ··") || strings.Contains(scr, "DE AD BE EF") {
+	if !strings.Contains(scr, "RAW RADIO LOG") || !strings.Contains(scr, "18 ·· ·· ··") || strings.Contains(scr, "DE AD BE EF") {
 		t.Errorf("frames panel:\n%s", scr)
 	}
 }
@@ -569,12 +569,12 @@ func TestDeviceFEMRxGain(t *testing.T) {
 	h.keys("6")
 	h.until("settings", func() bool { return h.m.device.loaded })
 	h.moveTo("femrx")
-	if !strings.Contains(h.screen(), "Front-end receive amplifier") {
+	if !strings.Contains(h.screen(), "Receive signal booster") {
 		t.Fatalf("the simulated Heltec V4 gets the row:\n%s", h.screen())
 	}
 
 	h.key(tea.KeyEnter)
-	if !strings.Contains(h.screen(), "TURN OFF THE RECEIVE AMPLIFIER") {
+	if !strings.Contains(h.screen(), "TURN OFF RECEIVE SIGNAL BOOSTER") {
 		t.Fatalf("turning it off asks first:\n%s", h.screen())
 	}
 	h.keys("n")

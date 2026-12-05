@@ -42,11 +42,11 @@ func TestWatchOverTheAir(t *testing.T) {
 	}
 	h.keys("H")
 	scr := h.screen()
-	if h.m.adm.pane != paneHealth || !strings.Contains(scr, "◉ WATCHED") || !strings.Contains(scr, "password isn't saved") || !strings.Contains(scr, "No polls kept") {
+	if h.m.adm.pane != paneHealth || !strings.Contains(scr, "◉ WATCHED") || !strings.Contains(scr, "password isn't saved") || !strings.Contains(scr, "No checks saved") {
 		t.Fatalf("health without a login:\n%s", scr)
 	}
 	h.keys("u")
-	if !strings.Contains(h.lastLog(), "log in to Dundry first") {
+	if !strings.Contains(h.lastLog(), "sign in to Dundry first") {
 		t.Errorf("poll now needs a login: %s", h.lastLog())
 	}
 	h.key(tea.KeyEscape)
@@ -270,7 +270,7 @@ func TestConnectModes(t *testing.T) {
 	m.Init()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	scr := plain(screen(t, m))
-	if m.connect.mode != ModeRepeater || !strings.Contains(scr, "▌REPEATER ADMIN▐") || !strings.Contains(scr, "plugged in by USB") {
+	if m.connect.mode != ModeRepeater || !strings.Contains(scr, "▌REPEATER ADMIN▐") || !strings.Contains(scr, "plugged straight into USB") {
 		t.Fatalf("starts in the mode used last:\n%s", scr)
 	}
 	addrs := func() string {

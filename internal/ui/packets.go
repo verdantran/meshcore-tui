@@ -307,7 +307,7 @@ func (m *Model) inspectorKey(s string) (tea.Cmd, bool) {
 			m.fail("PACKETS  nothing to clear")
 			return nil, true
 		}
-		m.ask(fmt.Sprintf("clear the %d packets heard?", len(in.rows)), "clear", func() tea.Cmd {
+		m.ask(fmt.Sprintf("Clear %s?", plural(len(in.rows), "heard packet")), "clear", func() tea.Cmd {
 			mesh := m.inspector.mesh // clearing the list doesn't reset the Stats tally
 			m.inspector = newInspector()
 			m.inspector.mesh = mesh
@@ -328,7 +328,7 @@ func (m *Model) inspectorKey(s string) (tea.Cmd, bool) {
 		}
 	case "y":
 		if r, ok := m.selectedPacket(); ok {
-			m.addLog(m.now, "COPIED  the packet's bytes, to the clipboard (hidden ones as ··)", radio.ToneOK)
+			m.addLog(m.now, "COPIED  packet bytes copied to clipboard (private bytes hidden as ··)", radio.ToneOK)
 			return m.copyText(r.dec.MaskedHex()), true
 		}
 	case "esc":
@@ -362,7 +362,7 @@ func (m *Model) inspectorTitle() string {
 	in := &m.inspector
 	t := fmt.Sprintf("PACKETS %d", len(in.rows))
 	if in.others > 0 {
-		t += fmt.Sprintf(" · %d OTHERS NOT SHOWN", in.others)
+		t += fmt.Sprintf(" · %d HIDDEN", in.others)
 	}
 	var f []string
 	if in.routeIdx > 0 {
@@ -393,7 +393,7 @@ func (m *Model) renderInspector(w, rows int) []string {
 	}
 	list := m.visiblePackets()
 	if len(list) == 0 {
-		msg := "Waiting for adverts, and messages on Public or a hashtag channel you've joined. Nothing else is shown here."
+		msg := "Listening for radio announcements and messages on Public or open #hashtag channels. Private chats stay hidden."
 		if len(in.rows) > 0 {
 			msg = "Nothing matches the filters."
 		}
@@ -624,6 +624,6 @@ func (m *Model) exportPackets() error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	m.addLog(m.now, fmt.Sprintf("EXPORTED  %d packets → %s", len(list), path), radio.ToneOK)
+	m.addLog(m.now, fmt.Sprintf("EXPORTED  %s → %s", plural(len(list), "packet"), path), radio.ToneOK)
 	return nil
 }

@@ -17,9 +17,9 @@ func TestSuggest(t *testing.T) {
 		matches, helpHas string
 	}{
 		{comp, "get rad", "io", "", "get radio · get radio.rxgain · get radio.fem.rxgain", ""},
-		{comp, "get radio.f", "em.rxgain", "", "", "front-end module"},
-		{comp, "set radio.fem.rxgain", "", "on|off", "", "receive amplifier"},
-		{comp, "set radio.fem.rxgain ", "", "on|off", "set radio.fem.rxgain on · set radio.fem.rxgain off", "receive amplifier"},
+		{comp, "get radio.f", "em.rxgain", "", "", "receive signal booster"},
+		{comp, "set radio.fem.rxgain", "", "on|off", "", "receive signal booster"},
+		{comp, "set radio.fem.rxgain ", "", "on|off", "set radio.fem.rxgain on · set radio.fem.rxgain off", "receive signal booster"},
 		{comp, "set radio.fem.rxgain o", "", "", "set radio.fem.rxgain on · set radio.fem.rxgain off", ""},
 		{comp, "set radio.fem.rxgain of", "f", "", "", ""},
 		{comp, "set tx ", "", "<dBm>", "", "Transmit power"},

@@ -52,7 +52,7 @@ func TestPlanChannel(t *testing.T) {
 		{"#two words", "", "one word"},
 		{"#", "", "one word"},
 		{"Club", "zz", "32 hex characters"},
-		{strings.Repeat("x", 32), "", "at most 31 bytes"},
+		{strings.Repeat("x", 32), "", "at most 31 characters"},
 		{ChannelLinkPrefix + "name=x", "", "needs a name and a secret"},
 		{ChannelLinkPrefix + "name=x&secret=00", "", "32 hex"},
 		{"Copy", "", ""},

@@ -795,6 +795,8 @@ func (s *Service) Export(w io.Writer, c store.Convo, asJSON bool, verdict func(s
 			detail = "  (not delivered)"
 		case !m.Out && m.Hops < 0:
 			detail = "  (direct)"
+		case !m.Out && m.Hops == 1:
+			detail = "  (1 hop)"
 		case !m.Out:
 			detail = fmt.Sprintf("  (%d hops)", m.Hops)
 		}

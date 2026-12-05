@@ -74,10 +74,10 @@ func (m *Model) radioChecked(msg radioCheckedMsg) {
 		if saved && dev.Key != key {
 			m.pinRadio(key)
 		}
-		m.addLog(m.now, "RADIO VERIFIED  it proved it holds key "+key[:8], radio.ToneOK)
+		m.addLog(m.now, "RADIO VERIFIED  confirmed radio identity (key "+key[:8]+")", radio.ToneOK)
 	case proved && dev.Key == key:
 		m.trust = trustVerified
-		m.addLog(m.now, "RADIO VERIFIED  "+dev.Name+", key "+key[:8], radio.ToneOK)
+		m.addLog(m.now, "RADIO VERIFIED  "+dev.Name+" (key "+key[:8]+")", radio.ToneOK)
 	case proved:
 		m.radioChanged(fmt.Sprintf("it proved key %s, but %s was saved with key %s", key[:8], dev.Name, dev.Key[:min(8, len(dev.Key))]))
 	case msg.err != nil:
@@ -96,12 +96,12 @@ func (m *Model) wifiNote() {
 		return
 	}
 	m.wifiNoted = true
-	m.addLog(m.now, "UNENCRYPTED  WiFi links aren't encrypted: anyone on this network can read and change what passes, channel secrets and passwords included", radio.ToneWarn)
+	m.addLog(m.now, "WIFI WARNING  WiFi links aren't encrypted: anyone on this network could read or alter your messages, channel secrets, and passwords", radio.ToneWarn)
 }
 
 func (m *Model) radioUnproven(why string) {
 	m.trust, m.trustWhy = trustUnproven, why
-	m.addLog(m.now, "RADIO NOT VERIFIED  "+why+", so saved passwords are asked for", radio.ToneWarn)
+	m.addLog(m.now, "RADIO NOT VERIFIED  "+why+", so you'll be asked before sending saved passwords", radio.ToneWarn)
 }
 
 // keySavedElsewhere finds a Bluetooth device saved at another address that proved this key. A radio has one
@@ -121,8 +121,8 @@ func (m *Model) keySavedElsewhere(key string) (string, bool) {
 // radioChanged is a radio that answered as a different one from the radio this connection was saved with.
 func (m *Model) radioChanged(why string) {
 	m.trust = trustChanged
-	m.fail("DIFFERENT RADIO  " + why + ". Saved repeater passwords won't be sent to it unasked. If it's yours with a new or restored key, :radio trust accepts it")
-	m.pushToast("⚠ Not the radio saved here", why+". If it's yours with a new key, :radio trust accepts it.")
+	m.fail("DIFFERENT RADIO  " + why + ". Saved repeater passwords won't be sent automatically. If this is your radio with a new or restored key, run :radio trust")
+	m.pushToast("⚠ Different radio detected", why+". If this is your radio with a new key, run :radio trust.")
 }
 
 // savedDevice is the saved device this connection was made to.
@@ -183,9 +183,9 @@ func (m *Model) trustText() string {
 }
 
 func (m *Model) identityRow() devRow {
-	hint := "Saved repeater passwords only go to a radio that proves, by signing, that it's the one saved for this connection."
+	hint := "Saved repeater passwords are only sent automatically once your radio proves its identity."
 	if safe, why := m.savedPasswordsOK(); !safe {
-		hint += " Right now they're asked for, not sent: " + why + "."
+		hint += " Right now you'll be asked first: " + why + "."
 	}
 	return devRow{id: "identity", group: "Security", label: "This radio", value: m.trustText(), kind: rowAction, hint: hint,
 		press: func(m *Model) tea.Cmd {
@@ -195,7 +195,7 @@ func (m *Model) identityRow() devRow {
 }
 
 func radioCommand() command {
-	return command{name: "radio", args: "console | backup | restore [file] | trust", help: "open your radio's console, back it up or restore a backup; or accept a radio that proved its key but isn't the one saved",
+	return command{name: "radio", args: "console | backup | restore [file] | trust", help: "open your radio's console, back up or restore it, or trust a radio with a new key",
 		run: func(m *Model, a []string) error {
 			switch {
 			case len(a) == 1 && a[0] == "backup":

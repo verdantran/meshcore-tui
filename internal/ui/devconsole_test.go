@@ -39,7 +39,7 @@ func TestRadioConsole(t *testing.T) {
 	if got := h.m.device.con.input.text; got != "set radio.fem.rxgain " {
 		t.Errorf("tab completes to %q", got)
 	}
-	if !strings.Contains(h.screen(), "on|off") || !strings.Contains(h.screen(), "receive amplifier") {
+	if !strings.Contains(h.screen(), "on|off") || !strings.Contains(h.screen(), "receive signal booster") {
 		t.Errorf("the choices and what it does show:\n%s", h.screen())
 	}
 	h.keys("off")

@@ -147,9 +147,9 @@ func (m *Model) renderPath(w, mapH int) []string {
 		}
 	}
 	if pts, _, _ := r.Placed(nodes); len(pts) < 2 {
-		note := " None of this path's nodes has a location, so it can't be drawn; its hops are listed below. "
+		note := " None of this path's radios have a location, so it can't be drawn; its hops are listed below. "
 		if len(pts) == 1 {
-			note = " Only one of this path's nodes has a location; the rest are listed below. "
+			note = " Only one radio on this path has a location; the rest are listed below. "
 		}
 		out[0] = th.Block(th.Bg, th.Yellow).Render(clip(note, w))
 	}
@@ -252,7 +252,7 @@ func (m *Model) showMessagePath(msg store.Message) {
 			m.showContactPath(ct)
 			return
 		}
-		m.addLog(m.now, "MAP  your own channel messages flood out from you; their way back shows as repeats", radio.ToneInfo)
+		m.addLog(m.now, "MAP  your own channel messages broadcast outward from you; echoes appear as repeats", radio.ToneInfo)
 		return
 	}
 	from := mapEnd{name: msg.Sender}
@@ -286,11 +286,11 @@ func (m *Model) showMessagePath(msg store.Message) {
 		m.showContactPath(ct)
 		return
 	}
-	how := fmt.Sprintf("the radio reported only that it took %s, and its packet wasn't heard", plural(msg.Hops, "hop"))
+	how := fmt.Sprintf("your radio only reported that it took %s, and the raw packet wasn't captured", plural(msg.Hops, "hop"))
 	if msg.Hops < 0 {
-		how = "it came by a direct route, which a packet doesn't record"
+		how = "it arrived over a direct route, which doesn't list relay hops"
 	}
-	m.addLog(m.now, "MAP  that message's path isn't known: "+how, radio.ToneWarn)
+	m.addLog(m.now, "MAP  that message's route isn't known: "+how, radio.ToneWarn)
 }
 
 // showContactPath opens the map on what's known of the way to a contact: the newest trace, which has every
@@ -329,5 +329,5 @@ func (m *Model) showContactPath(ct radio.Contact) {
 			to: mapEnd{me: true}, hops: splitPath(ap.Path, max(ap.HashSize, 1), true), at: ap.At}})
 		return
 	}
-	m.addLog(m.now, "MAP  no route to "+ct.Name+" is known: messages to it flood. t on Contacts traces one", radio.ToneWarn)
+	m.addLog(m.now, "MAP  no route to "+ct.Name+" is known yet (messages broadcast). Press t on Contacts to test a route", radio.ToneWarn)
 }

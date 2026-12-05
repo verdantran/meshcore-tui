@@ -205,7 +205,7 @@ func TestOpenStore(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file")
 	os.WriteFile(file, nil, 0o644)
 	db, err = openStore(filepath.Join(file, "h.db"), &errs)
-	if err != nil || !strings.Contains(errs.String(), "won't be kept") {
+	if err != nil || !strings.Contains(errs.String(), "won't be saved") {
 		t.Fatalf("fallback: %v %q", err, errs.String())
 	}
 	db.Close()

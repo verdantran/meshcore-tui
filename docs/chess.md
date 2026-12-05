@@ -1,64 +1,66 @@
 # Chess over the mesh
 
-Chess over MeshCore comes from [meshcore-companion](https://github.com/edleeman17/meshcore-companion), the web companion by [edleeman17](https://github.com/edleeman17). The messages a game is played in, and the way a game is rebuilt from them, come from there, and meshcore-tui follows them so the two apps can play each other. That hasn't been tried yet, so for now think of it as designed to work with meshcore-companion rather than known to. Thank you, edleeman17.
+Chess over MeshCore is based on [meshcore-companion](https://github.com/edleeman17/meshcore-companion), the web app by [edleeman17](https://github.com/edleeman17). `meshcore-tui` uses the same message format so both apps are designed to play each other (though cross-app play hasn't been tested yet). Thank you, edleeman17.
 
 ## Playing
 
-Open a direct conversation with someone and press `c`. Chess is only for people: not channels, rooms or repeaters.
+Open a direct chat with a person and press `c`. Chess only works in direct chats with people — not in channels, room servers, or repeaters.
 
-With no game yet, the board is set up with you as white: make the first move and it goes to them with the challenge. To play black instead, press `n` then `b`, and wait for their move. When a game's over, any move starts the next one. When it's your move:
+If no game is active, the board starts with you playing white: just make your first move and it sends the challenge automatically. To play black instead, press `n` then `b` and wait for their opening move. Once a game finishes, making any move starts a new one.
 
-- **Cursor:** the arrow keys (or `h j k l`) move round the board. `enter` or `space` picks up one of your pieces and marks where it can go, and again puts it down. `esc` puts it back.
-- **Mouse:** click a piece, then where it goes.
-- **Typing:** `i`, then the move: `Nf3`, `exd5`, `O-O`, or the squares, like `g1f3`. A promotion names its piece: `e8=Q`, or `e7e8q`.
+On your turn, you can move in three ways:
 
-When a pawn reaches the far side by cursor or mouse, you pick what it becomes: `←` `→` and `enter`, or `q` `r` `b` `n`.
+- **Keyboard:** Use the arrow keys (or `h j k l`) to move the cursor. Press `enter` or `space` to pick up a piece (legal squares light up), then press again to place it. Press `esc` to put it back.
+- **Mouse:** Click a piece, then click where you want to move it.
+- **Typing:** Press `i` and type a move like `Nf3`, `exd5`, `O-O`, or start/end squares like `g1f3`. For pawn promotions, add the piece: `e8=Q` or `e7e8q`.
 
-| Key | |
+When a pawn reaches the far side using the keyboard or mouse, choose what it promotes to with `←` `→` and `enter` (or press `q`, `r`, `b`, or `n`).
+
+| Key | What it does |
 |---|---|
-| `f` | turn the board round |
-| `d` | offer a draw, or accept the one they offered; making a move turns an offer down |
-| `R` | resign, once you've confirmed it |
-| `S` | send your whole position: when your boards don't match, or their side lost the game |
-| `r` | send your latest move again: if it never got a receipt, or their side lost it anyway |
-| `n` | pick a side for a new game: `w` or `b` |
-| `L` | the board alone, or with the conversation beside it |
-| `tab` | between the board and the conversation beside it |
-| `esc` | leave the board open and go back to the list, to pick another conversation; `c` or a click comes back to it |
-| `c` | close the board |
+| `f` | Flip the board round |
+| `d` | Offer a draw, or accept an offer (making a move declines an offer) |
+| `R` | Resign the game (asks to confirm) |
+| `S` | Send your whole board if your two boards ever get out of sync |
+| `r` | Resend your latest move if it wasn't delivered or their app missed it |
+| `n` | Start a new game and pick a side (`w` white or `b` black) |
+| `L` | Switch between board-only and board-beside-chat layouts |
+| `tab` | Switch focus between the board and the chat beside it |
+| `esc` | Leave the board open and return to the chat list (`c` or clicking jumps back) |
+| `c` | Close the board |
 
-`?` lists these while the board is open.
+Press `?` while the board is open to see this list at any time.
 
-The board is as big as the space allows, with the pieces drawn as pixel art, lit from above, in ivory and ink. On the smallest board, and in ASCII mode, they're single symbols or letters instead. Moves glide across it, flashing the squares as they land; captures and a lost king break up. They follow the app's motion setting, so reduced keeps the flashes and off keeps it still.
+The board scales to fit your window with pixel-art pieces (or single symbols/letters on very small screens and in `--ascii` mode). Moves animate across the board and follow your app's animation setting (`reduced` keeps subtle flashes; `off` keeps everything still).
 
-The board sits beside the conversation, so you can chat as you play; `L` shows it alone instead, and the app remembers which you chose (`chess_layout` in the [config](configuration.md)). In a window too narrow for both, the conversation goes under the board, or, if there's no room for that either, the board shows alone.
+By default the board sits beside your chat so you can talk while playing; press `L` for board-only mode (your choice is saved as `chess_layout` in [Configuration](configuration.md)). On narrow windows, the chat moves underneath or hides until there's room.
 
-A game is kept in the conversation's messages, not anywhere else, so it carries on after the app is closed, from where both of you left it.
+Games are stored entirely in your chat history, so you can quit the app and pick up right where you left off.
 
-In `--demo`, the made-up people play back: challenge one and they answer each move after a moment's thought. The demo starts with a game under way, too: Dan has challenged you and opened.
+In `--demo` mode, the pretend contacts play back — Dan even starts with a game already under way.
 
 ## How it works
 
-Each move is one short direct message, so it travels like any other and gets the usual delivery receipt. The board shows whether your latest move has arrived: `…` while it's on its way, `✓` once their radio has it, `✕` if no receipt came, and `r` sends it again.
+Each move travels as one short direct message with a normal delivery receipt. Below the board you can see whether your last move arrived: `…` while sending, `✓` once delivered, or `✕` if it wasn't delivered (press `r` to resend).
 
-The messages are plain text, so any MeshCore app shows them; meshcore-tui shows them as what they do, like "♟ 12. Nf3":
+Moves are plain text so any MeshCore app can show them; `meshcore-tui` displays them neatly in chat (like `♟ 12. Nf3`):
 
 ```
-♟g3k new white        a challenge: the sender plays white (or black)
-♟g3k 12. Nf3 #a41c    white's 12th move, and a checksum of the position after it
-♟g3k 12... Nf6 #0b3e  black's
+♟g3k new white        challenge: the sender plays white (or black)
+♟g3k 12. Nf3 #a41c    white's 12th move, plus a board check code
+♟g3k 12... Nf6 #0b3e  black's 12th move
 ♟g3k resign
-♟g3k draw?            a draw offered
-♟g3k draw ok          and accepted
-♟g3k sync <FEN>       the sender's whole position
+♟g3k draw?            draw offer
+♟g3k draw ok          draw accepted
+♟g3k sync <FEN>       full board position to get back in sync
 ```
 
-`g3k` names the game, so a new game in the same conversation starts afresh. The board always shows the latest one.
+The short code (`g3k`) identifies each game so starting a new game in the same chat starts cleanly. The board always shows the latest game.
 
-A game is rebuilt from the conversation's chess messages every time one arrives, in the order you sent and received them. A move counts once however many copies arrive, and for your own moves, a copy that got through counts over one that didn't.
+Every time a chess message arrives, the app rebuilds the game from the chat's messages in order. Duplicate copies are ignored, and delivered moves take priority over failed attempts.
 
-The checksum is the first four hex digits of the FNV-1a hash of the position's board, side to move and castling rights. If a move goes missing, or turns up twice, the position after it won't match its checksum, and the board says so. `S` then sends your whole position in a `sync` message, which replaces everything before it on their board too, so both match again.
+Each move includes a 4-character check code (the first four hex digits of an FNV-1a hash of the board, turn, and castling rights). If a move goes missing and your two boards disagree, the app warns you; pressing `S` sends a `sync` message with your full position so both boards match again.
 
-A position in a `sync` comes from whoever sent it, so it's checked before it's played on: one king each, no pawns on the first or last rank, the side that just moved not left in check, and castling and en passant only where the pieces allow them. One that fails is ignored.
+Incoming `sync` positions are checked for basic chess validity (one king per side, no pawns on the back ranks, valid castling/en passant, and the side that just moved not left in check) before being accepted.
 
-The rules are [corentings/chess](https://github.com/corentings/chess) (MIT), built on Logan Spears' original.
+Chess rules are powered by [corentings/chess](https://github.com/corentings/chess) (MIT), based on Logan Spears' original library.

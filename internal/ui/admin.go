@@ -345,7 +345,7 @@ func (m *Model) adminEvent(e radio.Event) tea.Cmd {
 		pw, saving := m.adm.saving[sess.Key]
 		delete(m.adm.saving, sess.Key)
 		if !e.OK {
-			m.fail("LOGIN FAILED  " + sess.Name + ": wrong password, or not allowed")
+			m.fail("SIGN-IN FAILED  " + sess.Name + ": wrong password, or access not allowed")
 			return tea.Batch(cmds...)
 		}
 		if saving {
@@ -418,7 +418,7 @@ func (m *Model) adminMsg(msg tea.Msg) tea.Cmd {
 		if waiting && m.adm.background[msg.id] {
 			m.watchMissed(msg.id, "no answer")
 		} else if waiting {
-			m.fail(fmt.Sprintf("NO REPLY  %s from %s after %s; try again, or reset the route on the Contacts screen so it floods",
+			m.fail(fmt.Sprintf("NO REPLY  %s from %s after %s; try again, or reset the route on Contacts so it broadcasts",
 				j.Kind, m.contactName(j.Key), admin.JobTimeout))
 		}
 		return m.startJob(next)
@@ -480,15 +480,15 @@ func (m *Model) pollFleet() tea.Cmd {
 		}
 	}
 	if len(keys) == 0 && !safe {
-		m.fail("POLL  saved passwords aren't sent: " + why + "; log in to a node yourself to poll it")
+		m.fail("POLL  saved passwords aren't sent: " + why + "; sign in to a node yourself to poll it")
 		return nil
 	}
 	if len(keys) == 0 {
-		m.fail("POLL  no nodes to poll: log in to one, or save its password with ctrl+s at the login")
+		m.fail("POLL  no nodes to poll: sign in to one, or tick ctrl+s when signing in to save its password")
 		return nil
 	}
 	spacing := time.Duration(max(m.adminConfig().Admin.FleetSpacing, 1)) * time.Second
-	m.addLog(m.now, fmt.Sprintf("POLLING  %d nodes, one every %s", len(keys), spacing), radio.ToneInfo)
+	m.addLog(m.now, fmt.Sprintf("POLLING  %s, one every %s", plural(len(keys), "node"), spacing), radio.ToneInfo)
 	var cmds []tea.Cmd
 	for i, k := range keys {
 		cmds = append(cmds, tea.Tick(time.Duration(i)*spacing+time.Millisecond, func(time.Time) tea.Msg { return fleetPollMsg{k} }))
@@ -616,7 +616,7 @@ func (m *Model) nodeListKey(s string) (tea.Cmd, bool) {
 				m.fail("PASSWORD  none saved for " + ct.Name)
 				return nil, true
 			}
-			m.ask("forget the saved password for "+ct.Name+"?", "forget", func() tea.Cmd {
+			m.ask("Forget the saved password for "+ct.Name+"?", "forget", func() tea.Cmd {
 				m.opt.Keychain.Forget(ct.Key)
 				m.addLog(m.now, "PASSWORD FORGOTTEN  for "+ct.Name, radio.ToneInfo)
 				return nil
@@ -628,7 +628,7 @@ func (m *Model) nodeListKey(s string) (tea.Cmd, bool) {
 			return nil, false
 		}
 		if sess, ok := m.admin.Find(ct.Key); !ok || sess.State != admin.LoggedIn {
-			m.fail("POLL  log in to " + ct.Name + " first, with enter")
+			m.fail("POLL  sign in to " + ct.Name + " first (press enter)")
 			return nil, true
 		}
 		return m.startJob(m.admin.RequestStatus(ct, m.now)), true
@@ -678,7 +678,7 @@ func (m *Model) savedLogin(ct radio.Contact, pw string) tea.Cmd {
 	case safe:
 		return m.startJob(m.admin.Login(ct, pw, m.now))
 	case m.trust == trustVerified:
-		m.ask("send the saved password for "+ct.Name+"? "+why, "send", func() tea.Cmd { return m.startJob(m.admin.Login(ct, pw, m.now)) })
+		m.ask("Send the saved password for "+ct.Name+"? "+why, "send", func() tea.Cmd { return m.startJob(m.admin.Login(ct, pw, m.now)) })
 		return nil
 	}
 	m.openLogin()
@@ -693,7 +693,7 @@ func (m *Model) logout(ct radio.Contact) tea.Cmd {
 	}
 	m.admin.Logout(ct.Key)
 	delete(m.adm.auto, ct.Key)
-	return m.contactOp("LOGGED OUT  "+ct.Name, func(ctx context.Context, r radio.Radio) error { return r.Logout(ctx, ct.Key) })
+	return m.contactOp("SIGNED OUT  "+ct.Name, func(ctx context.Context, r radio.Radio) error { return r.Logout(ctx, ct.Key) })
 }
 
 // setPane switches pane, fetching its data the first time it's shown for a node.
@@ -772,7 +772,7 @@ func (m *Model) statusKey(s string, ct radio.Contact, sess *admin.Session) (tea.
 	case "c":
 		return m.cli(ct.Key, "clock sync", ""), true
 	case "R":
-		m.askConfirm(confirmAction{title: "REBOOT " + strings.ToUpper(ct.Name), warning: "It drops off the mesh for a minute and you'll need to log in again.", commands: []string{"reboot"}})
+		m.askConfirm(confirmAction{title: "REBOOT " + strings.ToUpper(ct.Name), warning: "It goes offline for about a minute and you'll need to sign in again.", commands: []string{"reboot"}})
 		return nil, true
 	}
 	return nil, false
@@ -1092,7 +1092,7 @@ func (m *Model) consoleKey(s string, ct radio.Contact, sess *admin.Session) (tea
 			return nil, true
 		}
 		if !sess.Admin {
-			m.fail("CONSOLE  needs an admin login")
+			m.fail("CONSOLE  needs an admin sign-in")
 			return nil, true
 		}
 		if !admin.Secret(cmd) {
@@ -1207,7 +1207,7 @@ func (m *Model) adminPromptKey(s string) tea.Cmd {
 		case "y", "Y":
 			changes := m.admin.Changes(ct.Key)
 			if s == "Y" && slices.ContainsFunc(changes, func(ch admin.Change) bool { return ch.Setting.Reboot }) {
-				warning := "It drops off the mesh for a minute and you'll need to log in again."
+				warning := "It goes offline for about a minute and you'll need to sign in again."
 				for _, ch := range changes {
 					if ch.Setting.Dangerous {
 						warning = ch.Setting.Help + " " + warning

@@ -15,7 +15,7 @@ import (
 func (m *Model) renderContacts(w, rows int) []string {
 	c := &m.contacts
 	if m.chat == nil || m.chat.Device() == "" {
-		return []string{m.th.Fg(m.th.Dim, false).Render("Contacts appear once the radio has synced.")}
+		return []string{m.th.Fg(m.th.Dim, false).Render("Contacts will appear once your radio finishes loading.")}
 	}
 	switch c.overlay {
 	case shareOverlay:
@@ -62,7 +62,7 @@ func (m *Model) contactTable(w, rows int) []string {
 	th, c, now := m.th, &m.contacts, m.now
 	var out []string
 	if c.full {
-		out = append(out, th.Block(th.Bg, th.Yellow).Render(" TABLE FULL ")+th.Paint(th.Yellow, false, "  new nodes can't be added · P suggests contacts to prune"))
+		out = append(out, th.Block(th.Bg, th.Yellow).Render(" LIST FULL ")+th.Paint(th.Yellow, false, "  can't add new radios · press P to remove old ones"))
 	}
 	if c.filtering || c.filter.text != "" {
 		out = append(out, th.Paint(th.Yellow, true, "/ ")+filterText(th, c.filter, c.filtering, w-16)+th.Paint(th.Dim, false, "  · esc clear"))
@@ -124,23 +124,23 @@ func (m *Model) contactDetail(w int) []string {
 	}
 	out := []string{th.Fg(typeColour(th, ct.Type), true).Render("▌"+ct.Name) + th.Fg(th.Dim, false).Render("  "+strings.ToLower(ct.Type.String())) + fav}
 	out = append(out, label("key")+th.Fg(th.Muted, false).Render(truncate(radio.KeyHex(ct.Key[:]), w-12)))
-	where := "not shared · l places it by hand"
+	where := "not shared · press l to place on the map"
 	if ct.Lat != 0 || ct.Lon != 0 {
 		where = fmt.Sprintf("%.4f, %.4f", ct.Lat, ct.Lon)
 	}
 	if p, ok := m.manualPlace(ct.Key); ok {
 		where = fmt.Sprintf("%.4f, %.4f · set by you", p.Lat, p.Lon)
 	}
-	out = append(out, label("last advert")+val(ago(now.Sub(ct.LastAdvert)))+th.Fg(th.Dim, false).Render("  ·  ")+label("location")+val(where))
+	out = append(out, label("last heard")+val(ago(now.Sub(ct.LastAdvert)))+th.Fg(th.Dim, false).Render("  ·  ")+label("location")+val(where))
 
-	route := "flood: no stored route, so messages flood the mesh"
+	route := "broadcast (no saved route yet)"
 	if ct.PathLen == 0 {
-		route = "direct: in range, no repeaters"
+		route = "direct (in range, no repeaters)"
 	} else if ct.PathLen > 0 {
-		route = fmt.Sprintf("direct: %d hops via %s", ct.PathLen, hashes(ct.Path, ct.HashSize))
+		route = fmt.Sprintf("direct: %s via %s", plural(ct.PathLen, "hop"), hashes(ct.Path, ct.HashSize))
 	}
 	if t, ok := c.discovering[ct.Key]; ok {
-		route += th.Fg(th.Yellow, false).Render("   discovering " + motion.RampBar(now, 3) + " " + ago(now.Sub(t)))
+		route += th.Fg(th.Yellow, false).Render("   finding route " + motion.RampBar(now, 3) + " " + ago(now.Sub(t)))
 	} else if f, ok := c.found[ct.Key]; ok {
 		route += th.Fg(th.Green, false).Render(fmt.Sprintf("   found: out %s · back %s", orFlood(f.Out, f.OutSize), orFlood(f.In, f.InSize)))
 	}
@@ -148,25 +148,25 @@ func (m *Model) contactDetail(w int) []string {
 
 	adv := th.Fg(th.Dim, false).Render("…")
 	if ap, ok := c.advert[ct.Key]; ok {
-		via := "straight from them, no repeaters"
+		via := "direct (no repeaters)"
 		if len(ap.Path) > 0 {
-			via = fmt.Sprintf("%d hops via %s", len(ap.Path)/max(ap.HashSize, 1), hashes(ap.Path, ap.HashSize))
+			via = fmt.Sprintf("%s via %s", plural(len(ap.Path)/max(ap.HashSize, 1), "hop"), hashes(ap.Path, ap.HashSize))
 		}
 		adv = val(fmt.Sprintf("%s, heard %s", via, ago(now.Sub(ap.At))))
 	}
-	out = append(out, label("advert path")+adv)
+	out = append(out, label("heard via")+adv)
 	out = append(out, label("trace")+m.traceLine(ct))
-	sig := th.Fg(th.Dim, false).Render("not pinned · K pins this key to " + ct.Name + ", so messages signed as them can be checked")
+	sig := th.Fg(th.Dim, false).Render("not trusted · press K to trust this key for " + ct.Name + " (verifies their channel messages)")
 	if p, ok := m.pinOf(ct.Name); ok {
 		if p.Key == ct.Key {
-			sig = th.Fg(th.Green, true).Render("✓ pinned") + th.Fg(th.Dim, false).Render(" · K unpins")
+			sig = th.Fg(th.Green, true).Render("✓ trusted") + th.Fg(th.Dim, false).Render(" · K untrust")
 		} else {
-			sig = th.Fg(th.Red, true).Render("⚠ the name is pinned to a different key, "+radio.KeyHex(p.Key[:4])) + th.Fg(th.Dim, false).Render(" · K pins this one instead")
+			sig = th.Fg(th.Red, true).Render("⚠ this name is trusted to a different key ("+radio.KeyHex(p.Key[:4])+")") + th.Fg(th.Dim, false).Render(" · K trust this one instead")
 		}
 	}
-	out = append(out, label("signing key")+sig)
+	out = append(out, label("trusted key")+sig)
 	out = append(out, "")
-	keys := "enter or m message · t trace · d discover route · p set route · r reset route · M route on the map · l place on the map · K pin signing key · f favourite · e share · x remove · I import · a heard · A auto-add · P prune · F type or favourites · o sort · / filter"
+	keys := "enter/m message · t test route · d find route · p set route · r reset route · M route on map · l set location · K trust key · f favourite · e share · x remove · I import · a nearby · A auto-add · P clean up · F filter type · o sort · / search"
 	for _, l := range strings.Split(renderWidth.Wrap(keys, w, "·"), "\n") {
 		out = append(out, th.Fg(th.Dim, false).Render(l))
 	}
@@ -182,9 +182,9 @@ func (m *Model) traceLine(ct radio.Contact) string {
 	tag, ok := c.lastTrace[ct.Key]
 	if !ok {
 		if _, _, can := tracePath(ct, m.pathHash()); !can {
-			return th.Fg(th.Dim, false).Render("needs a stored route; discover one with d")
+			return th.Fg(th.Dim, false).Render("needs a saved route; press d to find one")
 		}
-		return th.Fg(th.Dim, false).Render("press t to trace " + routeText(ct))
+		return th.Fg(th.Dim, false).Render("press t to test " + routeText(ct))
 	}
 	run := c.traces[tag]
 	switch {
@@ -220,9 +220,9 @@ func (m *Model) traceLine(ct radio.Contact) string {
 
 func (m *Model) heardLines(w, rows int) []string {
 	th, c := m.th, &m.contacts
-	out := []string{th.Fg(th.Muted, true).Render("HEARD THIS SESSION, NOT CONTACTS") + th.Fg(th.Dim, false).Render("  ·  enter add · esc back"), ""}
+	out := []string{th.Fg(th.Muted, true).Render("NEARBY RADIOS HEARD (NOT SAVED)") + th.Fg(th.Dim, false).Render("  ·  enter add · esc back"), ""}
 	if len(c.heard) == 0 {
-		return append(out, th.Fg(th.Dim, false).Render("Nothing yet. Nodes appear here when their advert arrives but auto-add doesn't cover them (A to change)."))
+		return append(out, th.Fg(th.Dim, false).Render("Nothing yet. Radios appear here when they announce themselves nearby but auto-add is off for their type (press A to change)."))
 	}
 	room := rows - len(out)
 	start := min(max(c.heardSel-room/2, 0), max(len(c.heard)-room, 0))
@@ -248,7 +248,7 @@ func (m *Model) shareLines(w, rows int) []string {
 	code := qrLines(c.link)
 	linkRows := strings.Split(renderWidth.Hardwrap(c.link, w, false), "\n")
 	if len(code)+len(linkRows)+3 > rows || len(code) > 0 && visibleWidth(code[0]) > w {
-		out = append(out, th.Fg(th.Yellow, false).Render("The terminal is too small for the QR code; enlarge it, or copy the link with c."), "")
+		out = append(out, th.Fg(th.Yellow, false).Render("The terminal is too small for the QR code; make it bigger, or press y to copy the link."), "")
 	} else {
 		pad := strings.Repeat(" ", max((w-visibleWidth(code[0]))/2, 0))
 		for _, l := range code {
@@ -316,7 +316,7 @@ func (m *Model) editorLines(w, rows int) []string {
 		r := reps[i]
 		note := ""
 		if same := byHash[string(r.Key[:c.editSize])]; len(same) > 1 {
-			note = "  shares its hash with " + strings.Join(without(same, r.Name), ", ")
+			note = "  shares its short ID with " + strings.Join(without(same, r.Name), ", ")
 		}
 		line := fmt.Sprintf(" %X  %s %s", r.Key[:c.editSize], col(r.Name, 22), routeText(r))
 		if i == c.editSel {
@@ -382,15 +382,15 @@ func (m *Model) confirmLines(title, question, hint string) []string {
 
 func (m *Model) autoLines() []string {
 	th, c := m.th, &m.contacts
-	out := []string{th.Fg(th.Muted, true).Render("AUTO-ADD") + th.Fg(th.Dim, false).Render("  ·  which newly heard nodes the radio adds by itself · space toggle · ←→ hops · s save · esc cancel"), ""}
+	out := []string{th.Fg(th.Muted, true).Render("AUTO-ADD") + th.Fg(th.Dim, false).Render("  ·  which nearby radios to save automatically · space toggle · ←→ hops · s save · esc cancel"), ""}
 	if !c.autoReady {
-		return append(out, th.Fg(th.Yellow, false).Render(motion.RampBar(m.now, 3)+" reading from the radio…"))
+		return append(out, th.Fg(th.Yellow, false).Render(motion.RampBar(m.now, 3)+" reading from your radio…"))
 	}
 	a := c.auto
 	rows := []struct {
 		label string
 		on    bool
-	}{{"Chat nodes", a.Chat}, {"Repeaters", a.Repeater}, {"Room servers", a.Room}, {"Sensors", a.Sensor}, {"Replace the oldest contact when full", a.OverwriteOldest}}
+	}{{"People (chat radios)", a.Chat}, {"Repeaters", a.Repeater}, {"Room servers", a.Room}, {"Sensors", a.Sensor}, {"Replace the oldest contact when full", a.OverwriteOldest}}
 	for i, r := range rows {
 		box := th.Fg(th.Dim, false).Render("[ ]")
 		if r.on {
@@ -406,7 +406,7 @@ func (m *Model) autoLines() []string {
 	}
 	hops := "no limit"
 	if a.MaxHops > 0 {
-		hops = fmt.Sprintf("up to %d hops away", a.MaxHops-1)
+		hops = fmt.Sprintf("up to %s away", plural(a.MaxHops-1, "hop"))
 		if a.MaxHops == 1 {
 			hops = "direct neighbours only"
 		}
@@ -422,8 +422,8 @@ func (m *Model) autoLines() []string {
 
 func (m *Model) pruneLines() []string {
 	th, c := m.th, &m.contacts
-	out := []string{th.Fg(th.Yellow, true).Render("PRUNE CONTACTS"), "",
-		th.Fg(th.Text, false).Render("The table is full. These are the least recently heard contacts that aren't favourites:"), ""}
+	out := []string{th.Fg(th.Yellow, true).Render("CLEAN UP CONTACTS"), "",
+		th.Fg(th.Text, false).Render("Your radio's contact list is full. These are the oldest contacts that aren't favourites:"), ""}
 	for _, k := range c.prune {
 		name := m.contactName(k)
 		heard := ""

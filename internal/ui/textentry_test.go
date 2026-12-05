@@ -123,7 +123,7 @@ func TestPickedRowAndCopy(t *testing.T) {
 	}
 	h.keys("4")
 	_, cmd = h.m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
-	if cmd == nil || !strings.Contains(h.lastLog(), "packet's bytes") {
+	if cmd == nil || !strings.Contains(h.lastLog(), "packet bytes") {
 		t.Error("y copies a packet")
 	}
 	if pathText([]byte{0x77, 0x5F}, 1) != "77·5F" || pathText(nil, 1) != "" {

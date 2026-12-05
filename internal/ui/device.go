@@ -183,14 +183,14 @@ func (m *Model) femRow() devRow {
 		}
 		return err
 	}
-	return devRow{id: "femrx", group: "Radio", label: "Front-end receive amplifier", value: onOff(on), kind: rowToggle,
-		hint: "Helps the radio hear weaker signals. Off can help next to a strong transmitter.",
+	return devRow{id: "femrx", group: "Radio", label: "Receive signal booster", value: onOff(on), kind: rowToggle,
+		hint: "Helps your radio hear weaker signals. Turn off if you're right next to a strong transmitter.",
 		press: func(m *Model) tea.Cmd {
 			if !on {
 				return m.runOp("femrx", what, op, true)
 			}
-			m.device.prompt, m.device.confirm = devConfirm, devConfirmation{title: "TURN OFF THE RECEIVE AMPLIFIER",
-				warning: "Off, the radio can't hear weaker signals, and some nodes you hear now may go quiet.", id: "femrx", what: what, op: op}
+			m.device.prompt, m.device.confirm = devConfirm, devConfirmation{title: "TURN OFF RECEIVE SIGNAL BOOSTER",
+				warning: "With the booster off, your radio won't hear weaker signals, and some nearby radios may go quiet.", id: "femrx", what: what, op: op}
 			return nil
 		}}
 }
@@ -329,23 +329,23 @@ func (m *Model) deviceRows() []devRow {
 	loc := fmt.Sprintf("%.5f, %.5f", s.Self.Lat, s.Self.Lon)
 	rows := []devRow{
 		{id: "battery", group: "Battery", label: "Battery type", value: m.chemistry(m.ready.Self.PubKey).String(), kind: rowToggle,
-			hint:  "Sets the curve its charge is read from. Kept here, not on the radio.",
+			hint:  "Sets how battery percentage is estimated from voltage. Saved on this computer, not on the radio.",
 			press: func(m *Model) tea.Cmd { m.cycleBattery(m.ready.Self.PubKey, m.ready.Self.Name); return nil }},
 		{id: "name", group: "Identity", label: "Name", value: s.Self.Name, kind: rowEdit, initial: s.Self.Name,
-			hint: "What other nodes see in your adverts.",
+			hint: "The name other radios see when you announce yourself.",
 			apply: func(in string) (devOp, error) {
 				in = strings.TrimSpace(in)
 				if in == "" || len(in) > 31 {
-					return nil, errors.New("the name is 1 to 31 bytes")
+					return nil, errors.New("name must be 1 to 31 characters (31 bytes)")
 				}
 				return func(ctx context.Context, d radio.Device) error { return d.SetName(ctx, in) }, nil
 			}},
 		{id: "location", group: "Identity", label: "Location", value: loc, kind: rowEdit, initial: loc,
-			hint: "Latitude, longitude. 0, 0 means none.",
+			hint: "Latitude, longitude (use 0, 0 to share no location).",
 			apply: func(in string) (devOp, error) {
 				a, b, ok := strings.Cut(in, ",")
 				if !ok {
-					return nil, errors.New("location is latitude, longitude, e.g. 51.4545, -2.5879")
+					return nil, errors.New("enter latitude, longitude — e.g. 51.4545, -2.5879")
 				}
 				lat, err := parseFloat(a, "latitude", -90, 90)
 				if err != nil {
@@ -357,28 +357,28 @@ func (m *Model) deviceRows() []devRow {
 				}
 				return func(ctx context.Context, d radio.Device) error { return d.SetLocation(ctx, lat, lon) }, nil
 			}},
-		m.toggleRow("locpolicy", "Identity", "Share location in adverts", o.AdvertLocPolicy == radio.LocShare, "", "LOCATION SHARING",
+		m.toggleRow("locpolicy", "Identity", "Share location in announcements", o.AdvertLocPolicy == radio.LocShare, "Include your location when announcing yourself to other radios.", "LOCATION SHARING",
 			m.otherOp(func(o *radio.Other) { o.AdvertLocPolicy = 1 - min(o.AdvertLocPolicy, 1) })),
-		{id: "advert0", group: "Identity", label: "Send an advert to neighbours", value: "zero hop", kind: rowAction,
-			hint: "Only nodes in direct range hear it.",
+		{id: "advert0", group: "Identity", label: "Announce to nearby radios", value: "direct only", kind: rowAction,
+			hint: "Only radios in direct range hear it.",
 			press: func(m *Model) tea.Cmd {
-				return m.runOp("advert0", "ADVERT SENT  zero hop", func(ctx context.Context, d radio.Device) error { return d.SendAdvert(ctx, false) }, false)
+				return m.runOp("advert0", "ANNOUNCED  direct neighbours only", func(ctx context.Context, d radio.Device) error { return d.SendAdvert(ctx, false) }, false)
 			}},
-		{id: "advert1", group: "Identity", label: "Send an advert to the mesh", value: "flood", kind: rowAction,
-			hint: "Repeaters pass it on, so the whole mesh hears it. Uses more airtime.",
+		{id: "advert1", group: "Identity", label: "Announce to the whole mesh", value: "broadcast", kind: rowAction,
+			hint: "Repeaters pass it on so everyone in range hears it. Uses more airtime.",
 			press: func(m *Model) tea.Cmd {
-				return m.runOp("advert1", "ADVERT SENT  flood", func(ctx context.Context, d radio.Device) error { return d.SendAdvert(ctx, true) }, false)
+				return m.runOp("advert1", "ANNOUNCED  broadcast to mesh", func(ctx context.Context, d radio.Device) error { return d.SendAdvert(ctx, true) }, false)
 			}},
 
 		{id: "preset", group: "Radio", label: "Preset", value: presetName(s.Radio), kind: rowAction,
-			hint:  "Every node you talk to must use the same radio settings.",
+			hint:  "Every radio you talk to must use the same radio settings.",
 			press: func(m *Model) tea.Cmd { m.device.prompt, m.device.pick = devPresets, 0; return nil }},
-		m.radioRow("freq", "Frequency", mhz(s.Radio.FreqKHz)+" MHz", "", func(p *radio.RadioParams, in string) error {
+		m.radioRow("freq", "Frequency", mhz(s.Radio.FreqKHz)+" MHz", "Radio frequency in MHz. Must match your local mesh.", func(p *radio.RadioParams, in string) error {
 			f, err := parseFloat(in, "frequency", 137, 1020)
 			p.FreqKHz = uint32(f*1000 + 0.5)
 			return err
 		}),
-		m.radioRow("bw", "Bandwidth", khzBW(s.Radio.BwHz)+" kHz", "7.8, 10.4, 15.6, 20.8, 31.25, 41.7, 62.5, 125, 250 or 500", func(p *radio.RadioParams, in string) error {
+		m.radioRow("bw", "Bandwidth", khzBW(s.Radio.BwHz)+" kHz", "Signal width in kHz (7.8, 10.4, 15.6, 20.8, 31.25, 41.7, 62.5, 125, 250 or 500).", func(p *radio.RadioParams, in string) error {
 			f, err := strconv.ParseFloat(in, 64)
 			if err != nil || !slices.Contains(loraBandwidths, f) {
 				return fmt.Errorf("bandwidth %s kHz isn't a LoRa bandwidth", in)
@@ -386,12 +386,12 @@ func (m *Model) deviceRows() []devRow {
 			p.BwHz = uint32(f*1000 + 0.5)
 			return nil
 		}),
-		m.radioRow("sf", "Spreading factor", fmt.Sprint(s.Radio.SF), "Higher reaches further but takes longer on air.", func(p *radio.RadioParams, in string) error {
+		m.radioRow("sf", "Spreading factor", fmt.Sprint(s.Radio.SF), "Higher values reach further (5–12) but send more slowly.", func(p *radio.RadioParams, in string) error {
 			n, err := parseInt(in, "spreading factor", 5, 12)
 			p.SF = byte(n)
 			return err
 		}),
-		m.radioRow("cr", "Coding rate", fmt.Sprint(s.Radio.CR), "", func(p *radio.RadioParams, in string) error {
+		m.radioRow("cr", "Coding rate", fmt.Sprint(s.Radio.CR), "Extra error protection (5–8). Higher is more reliable but slightly slower.", func(p *radio.RadioParams, in string) error {
 			n, err := parseInt(in, "coding rate", 5, 8)
 			p.CR = byte(n)
 			return err
@@ -414,7 +414,7 @@ func (m *Model) deviceRows() []devRow {
 			}},
 
 		{id: "rxdelay", group: "Tuning", label: "Weak-signal receive delay", value: strconv.FormatFloat(s.Tuning.RxDelay, 'f', -1, 64), kind: rowEdit,
-			initial: strconv.FormatFloat(s.Tuning.RxDelay, 'f', -1, 64), hint: "Waits a little before passing on weaker copies of a flood. 0 turns it off.",
+			initial: strconv.FormatFloat(s.Tuning.RxDelay, 'f', -1, 64), hint: "Waits briefly before relaying weaker copies of a broadcast (0 turns it off).",
 			apply: func(in string) (devOp, error) {
 				f, err := parseFloat(in, "receive delay", 0, 20)
 				t := s.Tuning
@@ -422,7 +422,7 @@ func (m *Model) deviceRows() []devRow {
 				return func(ctx context.Context, d radio.Device) error { return d.SetTuning(ctx, t) }, err
 			}},
 		{id: "af", group: "Tuning", label: "Airtime factor", value: strconv.FormatFloat(s.Tuning.AirtimeFactor, 'f', -1, 64), kind: rowEdit,
-			initial: strconv.FormatFloat(s.Tuning.AirtimeFactor, 'f', -1, 64), hint: "How long to stay quiet after sending, as a multiple of the airtime used.",
+			initial: strconv.FormatFloat(s.Tuning.AirtimeFactor, 'f', -1, 64), hint: "Quiet pause after sending, as a multiple of how long your message took on air.",
 			apply: func(in string) (devOp, error) {
 				f, err := parseFloat(in, "airtime factor", 0, 9)
 				t := s.Tuning
@@ -432,18 +432,18 @@ func (m *Model) deviceRows() []devRow {
 
 		m.toggleRow("manual", "Messaging", "Add contacts by hand only", o.ManualAdd, "Off lets the auto-add settings on the Contacts screen decide.", "MANUAL ADD",
 			m.otherOp(func(o *radio.Other) { o.ManualAdd = !o.ManualAdd })),
-		m.cycleRow("multiacks", "Messaging", "Extra acks", min(o.MultiAcks, 1), []string{"off", "on"}, "Sends each ack twice, so fewer messages look undelivered.", "EXTRA ACKS",
+		m.cycleRow("multiacks", "Messaging", "Extra delivery receipts", min(o.MultiAcks, 1), []string{"off", "on"}, "Sends each delivery receipt twice, so fewer messages look undelivered.", "EXTRA RECEIPTS",
 			func(i int) devOp { return m.otherOp(func(o *radio.Other) { o.MultiAcks = i }) }),
-		m.cycleRow("hashmode", "Messaging", "Path hash size", s.PathHashMode, []string{"1 byte", "2 bytes", "3 bytes"},
-			"Bigger hashes tell repeaters apart better. Older firmware only reads 1-byte paths.", "PATH HASH SIZE",
+		m.cycleRow("hashmode", "Messaging", "Hop ID size", s.PathHashMode, []string{"1 byte", "2 bytes", "3 bytes"},
+			"Longer IDs tell repeaters apart better. Older firmware only reads 1-byte IDs.", "HOP ID SIZE",
 			func(i int) devOp {
 				return func(ctx context.Context, d radio.Device) error { return d.SetPathHashMode(ctx, i) }
 			}),
-		m.cycleRow("telbase", "Messaging", "Share battery and basics with", o.TelemetryBase, shareNames, "", "TELEMETRY BASE",
+		m.cycleRow("telbase", "Messaging", "Share battery and basics with", o.TelemetryBase, shareNames, "Who can ask your radio for its battery level and basic status.", "TELEMETRY BASE",
 			func(i int) devOp { return m.otherOp(func(o *radio.Other) { o.TelemetryBase = i }) }),
-		m.cycleRow("telloc", "Messaging", "Share location with", o.TelemetryLoc, shareNames, "", "TELEMETRY LOCATION",
+		m.cycleRow("telloc", "Messaging", "Share location with", o.TelemetryLoc, shareNames, "Who can ask your radio for its GPS or saved location.", "TELEMETRY LOCATION",
 			func(i int) devOp { return m.otherOp(func(o *radio.Other) { o.TelemetryLoc = i }) }),
-		m.cycleRow("telenv", "Messaging", "Share sensor readings with", o.TelemetryEnv, shareNames, "", "TELEMETRY ENVIRONMENT",
+		m.cycleRow("telenv", "Messaging", "Share sensor readings with", o.TelemetryEnv, shareNames, "Who can ask your radio for attached sensor readings.", "TELEMETRY ENVIRONMENT",
 			func(i int) devOp { return m.otherOp(func(o *radio.Other) { o.TelemetryEnv = i }) }),
 	}
 	if dm.fem != nil {
@@ -455,8 +455,8 @@ func (m *Model) deviceRows() []devRow {
 		if scope == "" {
 			scope = "none"
 		}
-		rows = append(rows, devRow{id: "scope", group: "Messaging", label: "Default flood scope", value: scope, kind: rowEdit, initial: s.Scope,
-			hint: "Floods only reach repeaters in this region. Leave it empty to flood everywhere.",
+		rows = append(rows, devRow{id: "scope", group: "Messaging", label: "Default broadcast region", value: scope, kind: rowEdit, initial: s.Scope,
+			hint: "Broadcasts only reach repeaters in this region. Leave blank to broadcast everywhere.",
 			apply: func(in string) (devOp, error) {
 				in = strings.TrimPrefix(strings.TrimSpace(in), "#")
 				if strings.ContainsAny(in, " ,") {
@@ -467,19 +467,19 @@ func (m *Model) deviceRows() []devRow {
 	}
 	pin := fmt.Sprintf("%06d", s.Pin)
 	rows = append(rows,
-		devRow{id: "pin", group: "Security", label: "BLE PIN", value: "••••••", kind: rowEdit, initial: pin, hint: "Six digits, asked for when pairing over Bluetooth.",
+		devRow{id: "pin", group: "Security", label: "Bluetooth pairing PIN", value: "••••••", kind: rowEdit, initial: pin, hint: "Six digits asked for when pairing over Bluetooth.",
 			apply: func(in string) (devOp, error) {
 				in = strings.TrimSpace(in)
 				n, err := strconv.Atoi(in)
 				if err != nil || len(in) != 6 || n < 100000 {
-					return nil, errors.New("the PIN is six digits, not starting with 0")
+					return nil, errors.New("the PIN must be six digits, not starting with 0")
 				}
 				return func(ctx context.Context, d radio.Device) error { return d.SetPin(ctx, uint32(n)) }, nil
 			}},
 		m.signingRow(),
 		m.identityRow(),
 		devRow{id: "export", group: "Security", label: "Export private key", value: "show", kind: rowAction,
-			hint: "Anyone with this key can be you on the mesh.",
+			hint: "Your radio's secret identity key — anyone with it can impersonate you on the mesh.",
 			press: func(m *Model) tea.Cmd {
 				warning := "Anyone who sees it can read your messages and send as you. It's shown once, never logged or saved."
 				if m.radio.Transport() == "TCP" {
@@ -659,7 +659,7 @@ func (m *Model) devicePromptKey(s string) tea.Cmd {
 		what := strings.ToUpper(r.label) + "  " + strings.TrimSpace(dm.input.text)
 		switch {
 		case r.id == "pin":
-			what = "BLE PIN CHANGED"
+			what = "BLUETOOTH PIN CHANGED"
 		case r.id == "import":
 			what = "PRIVATE KEY IMPORTED"
 			warning := "Your contacts will see a different node, and the current private key is gone unless you exported it."
@@ -754,7 +754,7 @@ func (m *Model) deviceAnimating() bool {
 // signingRow says whether this radio can sign channel messages. Signing is chosen per channel in Chats, since
 // the radio has no setting of its own for it.
 func (m *Model) signingRow() devRow {
-	value, hint := "supported", "The radio signs with its own key, which never leaves it. Turn it on per channel with S in Chats; ctrl+s while writing flips it for one message. Each signed message is two packets."
+	value, hint := "supported", "Your radio signs messages with its own key, which never leaves it. Turn signing on per channel with S in Chats, or press ctrl+s while typing for one message."
 	if err := m.canSign(); err != nil {
 		value, hint = "not available", err.Error()+". Other people's signatures are still checked."
 	}

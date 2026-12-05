@@ -49,7 +49,7 @@ func (m *Model) openConsole() error {
 
 func (m *Model) radioConsoleRow() devRow {
 	r := devRow{id: "console", group: "Console", label: "Radio console", kind: rowAction,
-		hint: "Commands as you'd type them on the radio's serial console, such as set radio.fem.rxgain on.",
+		hint: "Type commands directly to your radio (for example: ver, get name, or set tx 20).",
 		press: func(m *Model) tea.Cmd {
 			if err := m.openConsole(); err != nil {
 				m.fail("CONSOLE  " + err.Error())
@@ -223,7 +223,7 @@ func (m *Model) devConsoleLines(w, rows int) []string {
 		lines = lines[len(lines)-max(room, 0):]
 	}
 	if len(lines) == 0 {
-		hint := "Commands go to your radio as you'd type them on its serial console. Try ver, get radio.fem.rxgain, or set tx 20."
+		hint := "Type commands directly to your radio. Try ver, get name, or set tx 20."
 		for _, l := range strings.Split(renderWidth.Wrap(hint, w, " "), "\n") {
 			lines = append(lines, th.Fg(th.Dim, false).Render(l))
 		}

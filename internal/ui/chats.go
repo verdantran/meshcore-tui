@@ -326,13 +326,17 @@ func (m *Model) chatTimeout(t ackTimeoutMsg) tea.Cmd {
 	case next != nil:
 		how := "retrying"
 		if next.ResetPath {
-			how = "retrying by flood"
+			how = "retrying via wider broadcast"
 		}
-		m.addLog(m.now, fmt.Sprintf("NO ACK  %s  %s (try %d)", m.chat.Title(msg.Convo), how, next.Attempt+1), radio.ToneWarn)
+		m.addLog(m.now, fmt.Sprintf("NO RECEIPT  %s  %s (try %d)", m.chat.Title(msg.Convo), how, next.Attempt+1), radio.ToneWarn)
 		return m.sendCmd(*next)
 	case msg.State == store.Failed:
 		flash(m.chats.failed, msg.ID, m.now, glitchDur*3)
-		m.fail(fmt.Sprintf("NOT DELIVERED  %s after %d tries", m.chat.Title(msg.Convo), msg.Attempts))
+		tries := fmt.Sprintf("%d tries", msg.Attempts)
+		if msg.Attempts == 1 {
+			tries = "1 try"
+		}
+		m.fail(fmt.Sprintf("NOT DELIVERED  %s after %s", m.chat.Title(msg.Convo), tries))
 	}
 	return nil
 }
@@ -787,7 +791,7 @@ func (m *Model) renderChats(inner, rows int) []string {
 		return m.channelLines(inner, rows)
 	}
 	if m.chat == nil {
-		return []string{th.Fg(th.Dim, false).Render("No conversations yet. Channels and contacts appear here once the radio has synced.")}
+		return []string{th.Fg(th.Dim, false).Render("No conversations yet. Channels and contacts will appear here once your radio finishes loading.")}
 	}
 	listW := min(max(inner/4, 20), 32)
 	paneW := inner - listW - 3
@@ -906,16 +910,16 @@ func (m *Model) convoPane(w, rows int) []string {
 	route := ""
 	switch cur.Kind {
 	case chat.KindChannel:
-		route = "channel · flood"
+		route = "channel · sent to everyone in range"
 		if m.signedChannel(cur.Convo) {
 			route += " · ✍ signing your messages (S)"
 		}
 	default:
-		route = "not a contact · can't reply"
+		route = "not in contacts · can't reply"
 		if ct, ok := m.chat.Contact(cur.Convo); ok {
-			route = "flood (no stored route)"
+			route = "broadcast (no saved route yet)"
 			if ct.PathLen >= 0 {
-				route = "direct · " + strings.TrimSpace(plural(ct.PathLen, "hop")+" "+pathText(ct.Path, 1)) + " · M shows it"
+				route = "direct route · " + strings.TrimSpace(plural(ct.PathLen, "hop")+" "+pathText(ct.Path, 1)) + " · M shows it"
 			}
 		}
 	}
@@ -1090,7 +1094,7 @@ func (m *Model) messageLines(msg store.Message, w int) []string {
 	if picked {
 		keys := ""
 		if _, pinned := m.pinOf(msg.Sender); msg.Sig == store.SigValid && !msg.Out && !pinned {
-			keys = th.Paint(th.Cyan, true, "K") + th.Paint(th.Dim, false, " pin key · ")
+			keys = th.Paint(th.Cyan, true, "K") + th.Paint(th.Dim, false, " trust key · ")
 		}
 		keys = th.Paint(th.Cyan, true, "r") + th.Paint(th.Dim, false, " reply · ") +
 			th.Paint(th.Cyan, true, "M") + th.Paint(th.Dim, false, " route · ") +
@@ -1180,9 +1184,9 @@ func (m *Model) messageMeta(msg store.Message) string {
 		}
 		how := "direct"
 		if msg.Flood {
-			how = "flood"
+			how = "broadcast"
 		}
-		return ramp(fmt.Sprintf("awaiting ack · %s · try %d", how, msg.Attempts))
+		return ramp(fmt.Sprintf("waiting for receipt · %s · try %d", how, msg.Attempts))
 	case store.Delivered:
 		popping := motion.Running(m.chats.acked[msg.ID], popDur, now) && m.level.Allows(motion.Flash)
 		col := th.Green
@@ -1191,7 +1195,12 @@ func (m *Model) messageMeta(msg store.Message) string {
 		}
 		return th.Paint(col, true, "✓") + th.Paint(th.Green, popping, " "+seconds(msg.RTT))
 	case store.Failed:
-		return th.Paint(th.Red, true, fmt.Sprintf("[FAIL] not delivered after %d tries", max(msg.Attempts, 1))) +
+		n := max(msg.Attempts, 1)
+		tries := fmt.Sprintf("%d tries", n)
+		if n == 1 {
+			tries = "1 try"
+		}
+		return th.Paint(th.Red, true, fmt.Sprintf("[FAIL] not delivered after %s", tries)) +
 			th.Paint(th.Dim, false, " · R sends it again")
 	}
 	return ""

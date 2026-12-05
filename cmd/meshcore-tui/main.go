@@ -144,17 +144,17 @@ func version() string {
 func setup(args []string, env func(string) string, sess session, stderr io.Writer) (ui.Options, error) {
 	fs := flag.NewFlagSet("meshcore-tui", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	serialPort := fs.String("serial", "", "connect to a USB serial port, e.g. /dev/cu.usbmodem1101, /dev/ttyACM0 or COM3")
-	tcp := fs.String("tcp", "", "connect to a WiFi companion at host[:port] (default port 5000)")
-	ble := fs.String("ble", "", "connect over Bluetooth to a radio's address, as the connect screen's b scan shows it")
-	demo := fs.Bool("demo", false, "run against a simulated radio")
-	asciiOnly := fs.Bool("ascii", false, "draw in plain ASCII, for terminals without braille or box drawing")
-	repeater := fs.Bool("repeater", false, "with -serial or -demo, open a repeater's own console instead of a companion radio")
-	motionFlag := fs.String("motion", "", "full | reduced | off (default full, or reduced over SSH)")
-	themeFlag := fs.String("theme", "", strings.Join(theme.Names(), " | "))
-	configPath := fs.String("config", filepath.Join(config.Dir(), "config.toml"), "config file")
-	showVersion := fs.Bool("version", false, "print the version and exit")
-	showWidths := fs.Bool("widths", false, "measure how the terminal draws emoji and flags, say what the app does about it, and exit")
+	serialPort := fs.String("serial", "", "connect to a radio plugged into USB, e.g. /dev/cu.usbmodem1101, /dev/ttyACM0 or COM3")
+	tcp := fs.String("tcp", "", "connect to a WiFi radio using its IP address or host name (uses port 5000 if not given)")
+	ble := fs.String("ble", "", "connect over Bluetooth using a radio's address (shown when you press b on the connect screen)")
+	demo := fs.Bool("demo", false, "try the app with a simulated mesh network (no radio needed)")
+	asciiOnly := fs.Bool("ascii", false, "use simple text characters instead of braille maps and box lines")
+	repeater := fs.Bool("repeater", false, "with -serial or -demo, manage a repeater or room server plugged into USB")
+	motionFlag := fs.String("motion", "", "animation level: full | reduced | off (defaults to full, or reduced over SSH)")
+	themeFlag := fs.String("theme", "", "colour theme: "+strings.Join(theme.Names(), " | "))
+	configPath := fs.String("config", filepath.Join(config.Dir(), "config.toml"), "path to your settings file")
+	showVersion := fs.Bool("version", false, "print the app version and exit")
+	showWidths := fs.Bool("widths", false, "check how your terminal draws emoji and flags, show how the app handles them, and exit")
 	if err := fs.Parse(args); err != nil {
 		return ui.Options{}, errUsage
 	}
@@ -209,7 +209,7 @@ func setup(args []string, env func(string) string, sess session, stderr io.Write
 
 	var notes []string
 	if oldConsole(goos, env) {
-		notes = append(notes, "CONSOLE  this looks like the old Windows console, which may not draw the map's braille, some symbols or the mouse. Windows Terminal, free from Microsoft, shows everything; --ascii draws in plain ASCII instead.")
+		notes = append(notes, "CONSOLE  This looks like the older Windows console, which may not draw the map, some symbols or mouse clicks properly. Free Windows Terminal from Microsoft shows everything, or start with --ascii for plain text.")
 	}
 	opt := ui.Options{Version: version(), Keys: keys, ASCII: *asciiOnly || cfg.UI.ASCII, Notes: notes, Theme: th, Motion: level, Dial: dial, Claim: claim, Ports: ports, Scan: scanBLE, Config: cfg, MotionChosen: chosen, Remote: sess.remote, Keychain: admin.SystemOr(passwordFile(*configPath))}
 	if d, ok := cfg.Device(cfg.Connection.AutoConnect); ok {
@@ -238,7 +238,7 @@ func openStore(path string, stderr io.Writer) (*store.Store, error) {
 	if err == nil {
 		return db, nil
 	}
-	fmt.Fprintf(stderr, "can't open message history at %s (%v); this session's messages won't be kept\n", path, err)
+	fmt.Fprintf(stderr, "couldn't open message history at %s (%v); messages from this session won't be saved\n", path, err)
 	return store.Open(":memory:")
 }
 

@@ -177,7 +177,7 @@ type systemPeer struct {
 func (p *systemPeer) open(notify func([]byte)) error {
 	svcs, err := p.dev.DiscoverServices([]bluetooth.UUID{bleService})
 	if err != nil || len(svcs) == 0 {
-		return fmt.Errorf("no MeshCore companion service; is the radio running the Bluetooth companion firmware? %v", err)
+		return fmt.Errorf("this Bluetooth device doesn't look like a MeshCore radio; check that it's running the Bluetooth companion software (%v)", err)
 	}
 	chars, err := svcs[0].DiscoverCharacteristics([]bluetooth.UUID{bleRx, bleTx})
 	if err != nil {
@@ -193,14 +193,14 @@ func (p *systemPeer) open(notify func([]byte)) error {
 		}
 	}
 	if !haveRx || !haveTx {
-		return errors.New("the radio's companion service is missing a characteristic")
+		return errors.New("this Bluetooth device is missing part of the MeshCore radio service")
 	}
 	return p.tx.EnableNotifications(notify)
 }
 
 func (p *systemPeer) write(frame []byte) error {
 	if most, ok := bleRoomFor(len(frame), p.carries, time.Sleep); !ok {
-		return fmt.Errorf("a %d-byte frame is more than this Bluetooth link carries in one write (%d)", len(frame), most)
+		return fmt.Errorf("couldn't send to the radio: the message (%d bytes) is larger than this Bluetooth connection allows at once (%d bytes)", len(frame), most)
 	}
 	_, err := p.rx.Write(frame)
 	return err

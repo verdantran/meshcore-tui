@@ -318,7 +318,7 @@ func (m *Model) boardKey(s string) (tea.Cmd, bool) {
 			return nil, true
 		}
 		mv := chess.Msg{Game: g.ID, Kind: chess.KindMove, Ply: p.Ply, SAN: p.SAN, Check: p.Check}
-		m.ask("Send "+p.Label()+" again? It got a receipt, so only if their side lost it", "send it", func() tea.Cmd {
+		m.ask("Send "+p.Label()+" again? It was already delivered — only resend if their app missed it", "send it", func() tea.Cmd {
 			return m.sendChess(mv)
 		})
 	case "L":
@@ -938,7 +938,7 @@ func (m *Model) statusLine() (string, theme.RGB, []string) {
 		if g.Problem.Illegal {
 			why = g.Problem.Move.Label() + " can't be played on your board"
 		}
-		return "⚠ " + why, th.Red, []string{th.Paint(th.Muted, false, "S sends your position to put them back in step")}
+		return "⚠ " + why, th.Red, []string{th.Paint(th.Muted, false, "S sends your board to get them back in sync")}
 	case g.Gap >= 0:
 		return "Waiting for " + chess.Label(g.Gap, "…") + ", which hasn't arrived yet", th.Yellow, nil
 	case g.MyTurn():
@@ -1049,7 +1049,7 @@ func (m *Model) receipt() string {
 		case store.Delivered:
 			return th.Paint(th.Green, false, "✓ "+them+"'s radio got "+p.Label()) + th.Paint(th.Dim, false, " · "+seconds(msg.RTT))
 		case store.Failed:
-			return th.Paint(th.Red, true, "✕ No receipt for "+p.Label()) + th.Paint(th.Muted, false, " · r resends")
+			return th.Paint(th.Red, true, "✕ Not delivered: "+p.Label()) + th.Paint(th.Muted, false, " · r resend")
 		}
 		return th.Paint(th.Yellow, false, "… Sending "+p.Label())
 	}

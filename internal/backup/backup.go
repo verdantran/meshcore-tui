@@ -45,7 +45,7 @@ const (
 var Parts = []Part{PartIdentity, PartRadio, PartOptions, PartPin, PartChannels, PartContacts, PartKey}
 
 func (p Part) String() string {
-	return [...]string{"Name and location", "Radio settings", "Options", "BLE PIN", "Channels", "Contacts", "Private key"}[p]
+	return [...]string{"Name and location", "Radio settings", "Options", "Bluetooth PIN", "Channels", "Contacts", "Private key"}[p]
 }
 
 type Backup struct {
@@ -228,7 +228,7 @@ func (b *Backup) check() error {
 		}
 	}
 	if b.Pin != nil && *b.Pin != 0 && (*b.Pin < 100000 || *b.Pin > 999999) {
-		return errors.New("a BLE PIN is 6 digits")
+		return errors.New("a Bluetooth pairing PIN must be 6 digits")
 	}
 	if len(b.Channels) > maxChannels {
 		return errors.New("that backup has more channels than a radio holds")

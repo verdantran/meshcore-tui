@@ -90,7 +90,7 @@ func TestEnterActsOnTheRow(t *testing.T) {
 		}
 	}
 	h.key(tea.KeyEnter)
-	if h.m.tab != 4 || h.m.adm.prompt != promptPassword || !strings.Contains(h.screen(), "LOG IN TO DUNDRY") {
+	if h.m.tab != 4 || h.m.adm.prompt != promptPassword || !strings.Contains(h.screen(), "SIGN IN TO DUNDRY") {
 		t.Errorf("enter on a repeater opens it in Admin:\n%s", h.screen())
 	}
 	h.key(tea.KeyEscape)

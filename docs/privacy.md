@@ -1,37 +1,37 @@
 # Privacy
 
-meshcore-tui keeps what it needs on your own computer and sends nothing anywhere you didn't ask it to. This page says what that is.
+`meshcore-tui` keeps all of its data on your computer and never sends anything over the internet unless you explicitly ask it to. Here's a complete breakdown.
 
-## What's kept on your computer
+## What's saved on your computer
 
-| What | Where | For how long |
+| What | Where | How long it's kept |
 |---|---|---|
-| Message history, for channels and direct messages, with the signal of each copy heard | the data folder's `meshcore-tui.db` | For good unless you set `keep_days` (`:history keep <days>`); leaving a channel deletes its history, and removing a contact keeps theirs |
-| Contacts and channels as your radio last reported them | the same database | Replaced each time you connect |
-| Names you've pinned to signing keys | the same database | Until you unpin them |
-| Status history for nodes you watch | the same database | 90 days |
-| Settings, saved devices and their keys, locations you placed by hand | `config.toml` | Until you change them |
-| Repeater and room passwords you chose to save | the OS keychain, or `passwords.json` beside the config where there's none | Until you forget them (`x` on the Admin list) |
-| Street detail for your mesh's area, once downloaded | the data folder's `maps` | Until `:map remove` |
-| Exports, and radio backups | the data folder's `exports` | Until you delete them. A backup can hold channel secrets and, if you chose, the radio's private key; see [backup.md](backup.md) |
+| Chat history (channels, direct messages, and signal details) | `meshcore-tui.db` in your data folder | Forever unless you set `keep_days` (`:history keep <days>`); leaving a channel deletes its history, while removing a contact keeps their messages |
+| Contacts and channels from your radio | `meshcore-tui.db` | Refreshed every time you connect |
+| Trusted signing keys (names you've trusted) | `meshcore-tui.db` | Until you untrust them |
+| Health history for watched repeaters and rooms | `meshcore-tui.db` | 90 days |
+| App settings, saved radios, and custom map locations | `config.toml` | Until you change them |
+| Saved repeater and room-server passwords | Your system keychain (or `passwords.json` beside `config.toml` if there is no keychain) | Until you forget them (`x` in Admin) |
+| Downloaded street map for your area | `maps` inside your data folder | Until you run `:map remove` |
+| Message exports and radio backups | `exports` inside your data folder | Until you delete the files (backups can include channel secrets and, if ticked, your radio's private key — see [backup.md](backup.md)) |
 
-The data folder is `~/.local/share/meshcore-tui/` on macOS and Linux and `%LOCALAPPDATA%\meshcore-tui\` on Windows; the config is in `~/.config/meshcore-tui/` or `%APPDATA%\meshcore-tui\`. On macOS and Linux both folders and everything in them are readable only by you, and the app refuses to keep private files in a folder anyone else could write to. On Windows they take their permissions from your user profile.
+Your data folder is `~/.local/share/meshcore-tui/` on macOS and Linux, or `%LOCALAPPDATA%\meshcore-tui\` on Windows; settings live in `~/.config/meshcore-tui/` or `%APPDATA%\meshcore-tui\`. On macOS and Linux, both folders and their files are readable only by your user account, and the app refuses to write private files into a shared or world-writable folder. On Windows, they inherit your user profile permissions.
 
-Nothing is encrypted at rest beyond what your disk does: anyone who can read your files can read your history. Exports are plain text or JSON.
+Files aren't encrypted separately from your computer's own disk encryption, so anyone who can read files in your user account can read your history. Exports are plain text or JSON.
 
 ## What leaves your computer
 
-- **To your radio:** messages you send, settings you change, and, when you log in to a repeater or room server, its password. Saved passwords only go to a radio that has proved, by signing, that it's the one you saved, and never without asking over WiFi.
-- **Over WiFi** the link to the radio isn't encrypted, so anyone on that network can read what passes, channel secrets included. USB and Bluetooth don't have that problem.
-- **Over Bluetooth** the link is encrypted once the computer has paired with the radio, and MeshCore's companion firmware won't take commands until it has: an unpaired computer is refused. A radio whose PIN setting is 0 still pairs with one, shown on its screen, or 123456 if it has no screen. So saved passwords go over Bluetooth as they do over USB. This rests on how the companion firmware behaves rather than on anything the app can check, so a build that let Bluetooth connect unpaired would carry saved passwords unencrypted. Pairing is also the moment to be careful: someone recording it with older Bluetooth pairing could later read the link, so pair where no one is likely to be listening, and only re-pair when you need to.
-- **Street detail** is downloaded only when you press `d` on the map.
+- **To your radio:** Messages you send, settings you change, and repeater/room passwords when you sign in. Saved passwords are only sent automatically once your radio proves its identity, and never without asking over WiFi.
+- **Over WiFi:** The connection between your computer and a WiFi radio isn't encrypted, so anyone on the same WiFi network could read or alter traffic — including channel secrets and passwords. USB and Bluetooth don't have this issue.
+- **Over Bluetooth:** Once paired, Bluetooth traffic is encrypted, and MeshCore's companion software refuses commands from unpaired computers. Even if a radio's PIN is set to `0`, it still requires pairing with a PIN (shown on its screen, or `123456` if it has no screen). Because of this, saved passwords are sent over Bluetooth just as over USB. (This relies on the radio's firmware enforcing pairing.) Pair in a private place when possible, as older Bluetooth pairing methods can be captured if someone is actively recording nearby.
+- **Street maps:** Only downloaded from OpenFreeMap when you press `d` on the Map screen (or run `:map update`).
 
-There are no accounts, analytics, crash reports or update checks.
+There are no user accounts, analytics, crash reports, or automatic update checks.
 
 ## Notifications
 
-Desktop notifications for direct messages and mentions can appear on a locked screen. `show` under `[notifications]` decides how much they carry: the message, only who it's from, or only that something arrived. See [configuration](configuration.md#desktop-notifications).
+Desktop alerts for direct messages and mentions can appear on a locked screen. You can control how much text appears (`message`, `sender`, or `nothing`) with `show` under `[notifications]` or `:notify show` — see [Desktop notifications](configuration.md#desktop-notifications).
 
-## The clipboard
+## Clipboard
 
-Copying a private key or a channel's share link puts it on the clipboard, which clipboard managers and terminal multiplexers may keep. The app clears it again after 30 seconds if nothing else has been copied since.
+Copying a private key or channel share link places it on your system clipboard (note that clipboard history tools may record it). The app clears the clipboard automatically after 30 seconds if you haven't copied anything else in the meantime.

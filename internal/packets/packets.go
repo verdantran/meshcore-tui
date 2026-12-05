@@ -188,10 +188,15 @@ func decode(raw []byte, book Book) Decoded {
 		add("transport codes", fmt.Sprintf("%04X %04X  (region scope)", p.TransportCode1, p.TransportCode2), 1, 5, PartTransport)
 		i = 5
 	}
-	hopsText := fmt.Sprintf("%d hops × %d byte", count, size)
-	if size > 1 {
-		hopsText += "s"
+	hopWord := "hops"
+	if count == 1 {
+		hopWord = "hop"
 	}
+	byteWord := "bytes"
+	if size == 1 {
+		byteWord = "byte"
+	}
+	hopsText := fmt.Sprintf("%d %s × %d %s", count, hopWord, size, byteWord)
 	add("path length", fmt.Sprintf("0x%02X  %s", p.PathLength, hopsText), i, i+1, PartPath)
 	i++
 	if len(p.Path) > 0 {
@@ -216,8 +221,12 @@ func (d *Decoded) decodePayload(p *meshcore.Packet, at int, book Book) {
 	pl := p.Payload
 	end := at + len(pl)
 	body := func(name string, from int) {
-		if at+from < end {
-			d.field(name, fmt.Sprintf("%d bytes", end-at-from), at+from, end, PartBody)
+		if n := end - at - from; n > 0 {
+			unit := "bytes"
+			if n == 1 {
+				unit = "byte"
+			}
+			d.field(name, fmt.Sprintf("%d %s", n, unit), at+from, end, PartBody)
 		}
 	}
 	// Private traffic between other people only shows what a repeater needs.
@@ -320,8 +329,8 @@ func (d *Decoded) decodePayload(p *meshcore.Packet, at int, book Book) {
 	case meshcore.PayloadTypeAck:
 		if len(pl) >= 4 {
 			crc := binary.LittleEndian.Uint32(pl[:4])
-			d.field("ack code", fmt.Sprintf("%08X", crc), at, at+4, PartMeta)
-			d.Summary = fmt.Sprintf("ack %08X", crc)
+			d.field("receipt code", fmt.Sprintf("%08X", crc), at, at+4, PartMeta)
+			d.Summary = fmt.Sprintf("delivery receipt %08X", crc)
 		}
 	case meshcore.PayloadTypeTrace:
 		t, err := meshcore.TraceFromBytes(pl)

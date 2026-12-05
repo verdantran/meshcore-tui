@@ -128,7 +128,7 @@ func (m *Model) statsTitle() string {
 	if len(m.rstats.hist) == 0 {
 		return "STATS"
 	}
-	return fmt.Sprintf("STATS · every %s · %d samples", statsEvery, len(m.rstats.hist))
+	return fmt.Sprintf("STATS · every %s · %s", statsEvery, plural(len(m.rstats.hist), "sample"))
 }
 
 func (m *Model) renderStats(w, rows int) []string {
@@ -204,18 +204,18 @@ func (m *Model) radioStatLines(w int) []string {
 	out := []string{head,
 		label("Uptime") + val(uptime(uint32(s.Uptime.Seconds()))) + label("   Queue") + val(fmt.Sprint(s.Queue)),
 		label("Battery") + m.batteryText(m.ready.Self.PubKey, s.Battery, true) + " " + m.spark(batt, sparkW, last.at),
-		label("Noise floor") + val(fmt.Sprintf("%d dBm ", s.NoiseFloor)) + m.spark(noise, sparkW, last.at),
+		label("Background noise") + val(fmt.Sprintf("%d dBm ", s.NoiseFloor)) + m.spark(noise, sparkW, last.at),
 		label("Last packet") + val(fmt.Sprintf("RSSI %d · SNR ", s.LastRSSI)) + th.Fg(th.SNR(s.LastSNR), true).Render(fmt.Sprintf("%+.1f", s.LastSNR)),
-		label("Airtime") + val(fmt.Sprintf("tx %.1f%% · rx %.1f%% of uptime", s.TxAir.Seconds()/up*100, s.RxAir.Seconds()/up*100)),
+		label("Airtime") + val(fmt.Sprintf("sent %.1f%% · heard %.1f%% of uptime", s.TxAir.Seconds()/up*100, s.RxAir.Seconds()/up*100)),
 	}
 	if len(util) > 0 {
-		out = append(out, label("Channel busy")+val(fmt.Sprintf("%.0f%% ", util[len(util)-1]))+m.spark(util, sparkW, last.at))
+		out = append(out, label("Airwaves busy")+val(fmt.Sprintf("%.0f%% ", util[len(util)-1]))+m.spark(util, sparkW, last.at))
 	}
 	out = append(out, "",
 		label("Received")+val(commas(int(s.Recv)))+perMin(func(s radio.Stats) uint32 { return s.Recv })+" "+m.spark(rx, sparkW/2, last.at),
-		label("  flood")+val(commas(int(s.RecvFlood)))+label("  direct")+val(commas(int(s.RecvDirect))),
+		label("  broadcast")+val(commas(int(s.RecvFlood)))+label("  direct")+val(commas(int(s.RecvDirect))),
 		label("Sent")+val(commas(int(s.Sent)))+perMin(func(s radio.Stats) uint32 { return s.Sent }),
-		label("  flood")+val(commas(int(s.SentFlood)))+label("  direct")+val(commas(int(s.SentDirect))),
+		label("  broadcast")+val(commas(int(s.SentFlood)))+label("  direct")+val(commas(int(s.SentDirect))),
 	)
 	errs := th.Fg(th.Text, true)
 	if s.RecvErrors > 0 {
@@ -325,7 +325,7 @@ func (t *meshTally) add(d packets.Decoded, snr float32, first, open bool, now ti
 func (m *Model) meshLines(w int) []string {
 	th, now := m.th, m.now
 	t := &m.inspector.mesh
-	out := []string{th.Fg(th.Muted, true).Render("THE MESH, FROM WHAT WE'VE HEARD") + th.Fg(th.Dim, false).Render(fmt.Sprintf("  %d packets", t.packets))}
+	out := []string{th.Fg(th.Muted, true).Render("THE MESH, FROM WHAT WE'VE HEARD") + th.Fg(th.Dim, false).Render("  "+plural(t.packets, "packet"))}
 	if t.packets == 0 {
 		return append(out, th.Fg(th.Dim, false).Render("Nothing heard yet."))
 	}
@@ -341,7 +341,7 @@ func (m *Model) meshLines(w int) []string {
 	for _, s := range seen {
 		perHour = append(perHour, float64(len(s)))
 	}
-	out = append(out, "", th.Fg(th.Text, true).Render("Nodes advertising per hour")+th.Fg(th.Dim, false).Render(fmt.Sprintf("  last %d hours", hours)),
+	out = append(out, "", th.Fg(th.Text, true).Render("Radios announcing per hour")+th.Fg(th.Dim, false).Render(fmt.Sprintf("  last %d hours", hours)),
 		"  "+m.spark(perHour, hours, now)+th.Fg(th.Dim, false).Render(fmt.Sprintf("  %d this hour", len(seen[hours-1]))))
 
 	out = append(out, "", th.Fg(th.Text, true).Render("Busiest repeaters")+th.Fg(th.Dim, false).Render("  by packets carried"))
@@ -366,7 +366,7 @@ func (m *Model) meshLines(w int) []string {
 		out = append(out, m.barLine(strings.TrimSpace(fmt.Sprintf("%X %s", c.hash, m.hashName([]byte(c.hash), hashes[c.hash].picks))), c.n, busiest[0].n, barW, th.Cyan))
 	}
 
-	out = append(out, "", th.Fg(th.Text, true).Render("Hops travelled")+th.Fg(th.Dim, false).Render("  flood packets"))
+	out = append(out, "", th.Fg(th.Text, true).Render("Hops travelled")+th.Fg(th.Dim, false).Render("  broadcast packets"))
 	most := 0
 	for _, n := range hops {
 		most = max(most, n)
@@ -385,7 +385,7 @@ func (m *Model) meshLines(w int) []string {
 		out = append(out, m.barLine(label, hops[h], most, barW, th.Violet))
 	}
 
-	out = append(out, "", th.Fg(th.Text, true).Render("Signal")+th.Fg(th.Dim, false).Render("  SNR of every copy heard"))
+	out = append(out, "", th.Fg(th.Text, true).Render("Signal clarity")+th.Fg(th.Dim, false).Render("  SNR of every copy heard"))
 	most = 0
 	for _, n := range snr {
 		most = max(most, n)

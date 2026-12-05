@@ -174,7 +174,7 @@ func TestChatsReceiveSendAndDeliver(t *testing.T) {
 	if strings.Contains(got, "unread") {
 		t.Errorf("opening the conversation should clear unread:\n%s", got)
 	}
-	for _, want := range []string{"are you on the mesh tonight?", "direct · 2 hops A3·1E"} {
+	for _, want := range []string{"are you on the mesh tonight?", "direct route · 2 hops A3·1E"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("conversation missing %q:\n%s", want, got)
 		}
@@ -190,7 +190,7 @@ func TestChatsReceiveSendAndDeliver(t *testing.T) {
 	if len(r.texts) != 1 || r.texts[0] != "yes, on now" {
 		t.Fatalf("radio sends = %v", r.texts)
 	}
-	if got := plain(screen(t, m)); !strings.Contains(got, "awaiting ack") {
+	if got := plain(screen(t, m)); !strings.Contains(got, "waiting for receipt") {
 		t.Errorf("sent message should await its ack:\n%s", got)
 	}
 	send(m, c, 0, radio.Acked{Ack: 1, RTT: 1200 * time.Millisecond})
@@ -231,7 +231,7 @@ func TestChatsRetryFloodThenFail(t *testing.T) {
 	}
 	tick(m, c, time.Second)
 	got := plain(screen(t, m))
-	if strings.Contains(got, "[FAIL]") || strings.Count(got, "anyone there") != 1 || !strings.Contains(got, "awaiting ack") {
+	if strings.Contains(got, "[FAIL]") || strings.Count(got, "anyone there") != 1 || !strings.Contains(got, "waiting for receipt") {
 		t.Errorf("retried message:\n%s", got)
 	}
 	send(m, c, 0, radio.Acked{Ack: 4, RTT: time.Second})
