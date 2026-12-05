@@ -29,10 +29,11 @@ const (
 	MaxTiles     = 400 // far more than any mesh needs, and well inside OpenFreeMap's limit
 	tileExtent   = 4096.0
 
-	maxTile      = 32 << 20  // a tile unzipped; the largest seen is under 1 MB
-	maxDetail    = 512 << 20 // the saved detail unzipped, for MaxTiles of the busiest tiles
-	maxResponse  = 8 << 20
-	fetchTimeout = 30 * time.Second
+	maxTile           = 32 << 20  // a tile unzipped; the largest seen is under 1 MB
+	maxDetail         = 128 << 20 // the saved detail unzipped, for MaxTiles of the busiest tiles
+	maxDetailFeatures = 500_000   // aggregate decoded feature cap across a Fetch
+	maxResponse       = 8 << 20
+	fetchTimeout      = 30 * time.Second
 )
 
 // Tile is an x, y at DetailZoom.
@@ -129,6 +130,9 @@ func LoadDetail(path string) (*Detail, error) {
 		return nil, err
 	}
 	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return nil, errors.New("street map file isn't a regular file")
+	}
 	zr, err := gzip.NewReader(f)
 	if err != nil {
 		return nil, err
@@ -251,7 +255,7 @@ func (f Fetcher) Fetch(ctx context.Context, d *Detail, tiles []Tile, progress fu
 			cache := filepath.Join(f.Dir, fmt.Sprintf("%d-%d-%d.pbf", DetailZoom, t[0], t[1]))
 			data, err := []byte(nil), error(os.ErrNotExist)
 			if f.Dir != "" {
-				data, err = os.ReadFile(cache)
+				data, err = privfile.Read(cache)
 			}
 			fresh := 0
 			if err != nil && ctx.Err() == nil {
@@ -276,7 +280,9 @@ func (f Fetcher) Fetch(ctx context.Context, d *Detail, tiles []Tile, progress fu
 				return
 			}
 			total += fresh
-			out.addTile(t, layers)
+			if out.features() < maxDetailFeatures {
+				out.addTile(t, layers)
+			}
 			out.Tiles = append(out.Tiles, t)
 			done++
 			if progress != nil {
@@ -302,6 +308,14 @@ func (f Fetcher) ClearCache() error {
 		return nil
 	}
 	return os.RemoveAll(f.Dir)
+}
+
+func (d *Detail) features() int {
+	n := len(d.Sea) + len(d.Islands) + len(d.Places)
+	for _, ls := range d.Lines {
+		n += len(ls)
+	}
+	return n
 }
 
 func (d *Detail) addTile(t Tile, layers []mvtLayer) {

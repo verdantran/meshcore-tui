@@ -55,6 +55,34 @@ func TestLine(t *testing.T) {
 	}
 }
 
+func TestDefaultIgnorablesAndEmojiTags(t *testing.T) {
+	// Unassigned Default_Ignorable_Code_Point values must not bypass Name or Skeleton.
+	if got := Name("Alice\u2065\U000e0000"); got != "Alice" {
+		t.Errorf("Name kept unassigned default-ignorable: %q", got)
+	}
+	if Skeleton("Alice\u2065") != Skeleton("Alice") {
+		t.Errorf("Skeleton bypassed by U+2065")
+	}
+	// VS16-bridged ZWJ cannot smuggle a joiner into ASCII text.
+	if strings.ContainsRune(Text("Al\ufe0f\u200d\ufe0fice"), zwj) {
+		t.Errorf("VS16-bridged ZWJ survived in ASCII")
+	}
+	// Real emoji ZWJ and subdivision flags (e.g. Scotland) still work.
+	heartFire := "\u2764\ufe0f\u200d\U0001f525"
+	if Text(heartFire) != heartFire {
+		t.Errorf("legitimate emoji ZWJ broken: %q", Text(heartFire))
+	}
+	scotland := "\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f"
+	if Text(scotland) != scotland {
+		t.Errorf("Scotland flag broken: %q", Text(scotland))
+	}
+	// Overlong or non-subdivision tags after black flag are cut/dropped.
+	longTags := "\U0001f3f4" + strings.Repeat("\U000e0061", 20) + "\U000e007f"
+	if len([]rune(Text(longTags))) > 10 {
+		t.Errorf("unbounded flag tags kept: %d runes", len([]rune(Text(longTags))))
+	}
+}
+
 func FuzzText(f *testing.F) {
 	f.Add("\x1b[31mred\u009b")
 	f.Add("Z\u200b\u0301\u0301\u0301\u0301\u0301e\n👨\u200d👩")

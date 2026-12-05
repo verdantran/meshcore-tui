@@ -124,14 +124,24 @@ func DataDir() string {
 	return dir("XDG_DATA_HOME", "LOCALAPPDATA", filepath.Join(".local", "share"))
 }
 
+func isAbsPath(d string) bool {
+	if filepath.IsAbs(d) {
+		return true
+	}
+	return goos == "windows" && len(d) >= 3 && d[1] == ':' && (d[2] == '\\' || d[2] == '/')
+}
+
 func dir(xdg, windows, underHome string) string {
-	if d := os.Getenv(xdg); d != "" {
+	if d := os.Getenv(xdg); d != "" && isAbsPath(d) {
 		return filepath.Join(d, "meshcore-tui")
 	}
-	if d := os.Getenv(windows); goos == "windows" && d != "" {
+	if d := os.Getenv(windows); goos == "windows" && d != "" && isAbsPath(d) {
 		return filepath.Join(d, "meshcore-tui")
 	}
-	home, _ := os.UserHomeDir()
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return filepath.Join(os.TempDir(), "meshcore-tui")
+	}
 	return filepath.Join(home, underHome, "meshcore-tui")
 }
 

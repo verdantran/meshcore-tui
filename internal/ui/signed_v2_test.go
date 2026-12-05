@@ -248,6 +248,27 @@ func TestSignedV2Attacks(t *testing.T) {
 	if !h.m.hasV2(zedRadio.pub) {
 		t.Fatal("zed's radio should have a live binding")
 	}
+
+	// Pinning Zed's v2 key flags a message signed with that key under another name.
+	h.m.pin("Zed", zedKey.pub)
+	h.clk.t = h.clk.t.Add(time.Minute)
+	ts := h.say(idx, "Mallory", "impersonated")
+	h.datagram(idx, zedKey.datagramV2(zedRadio.pub, "#bristol", ts, "impersonated"))
+	if badge, _, _ := h.m.sigVerdict(h.lastMessage()); !strings.Contains(badge, "signed with Zed's key") {
+		t.Errorf("v2 key under another name = %q", badge)
+	}
+
+	// Revoking Zed's v2 key turns previously stored SigValid messages into cancelled key,
+	// and blocks pinning the revoked key.
+	prevValid := h.lastMessage()
+	h.datagram(idx, zedKey.revocation(now()))
+	if badge, _, _ := h.m.sigVerdict(prevValid); !strings.Contains(badge, "cancelled key") {
+		t.Errorf("previously valid message after revocation = %q", badge)
+	}
+	h.m.pinPicked(prevValid)
+	if !strings.Contains(plainLog(h), "cancelled by its owner") {
+		t.Errorf("pinPicked should refuse revoked key:\n%s", plainLog(h))
+	}
 	old := now()
 	h.clk.t = h.clk.t.Add(bindLive + time.Hour)
 	h.m.now = h.clk.t

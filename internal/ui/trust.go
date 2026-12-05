@@ -22,6 +22,7 @@ type radioTrust int
 const (
 	trustChecking radioTrust = iota
 	trustVerified
+	trustNew      // proved its own key, but hasn't been trusted yet for saved passwords
 	trustUnproven // it can't sign, so it can't prove which radio it is
 	trustChanged  // it isn't the radio saved for this connection
 )
@@ -66,18 +67,28 @@ func (m *Model) radioChecked(msg radioCheckedMsg) {
 	key := radio.KeyHex(msg.key[:])
 	dev, saved := m.savedDevice()
 	other, relayed := m.keySavedElsewhere(key)
+	usbName, sameUSB := m.keyTrustedOnUSB(key)
 	switch {
 	case proved && relayed:
 		m.radioChanged("its key belongs to " + other + ", saved at another Bluetooth address; something may be passing your radio's answers on")
-	case proved && (!saved || dev.Key == "" || m.renewKey):
+	case proved && (m.target.Kind == "SIM" || m.renewKey):
 		m.trust, m.renewKey = trustVerified, false
 		if saved && dev.Key != key {
 			m.pinRadio(key)
 		}
 		m.addLog(m.now, "RADIO VERIFIED  confirmed radio identity (key "+key[:8]+")", radio.ToneOK)
-	case proved && dev.Key == key:
+	case proved && saved && dev.Key == key:
 		m.trust = trustVerified
 		m.addLog(m.now, "RADIO VERIFIED  "+dev.Name+" (key "+key[:8]+")", radio.ToneOK)
+	case proved && sameUSB && (!saved || dev.Key == ""):
+		m.trust = trustVerified
+		if saved {
+			m.pinRadio(key)
+		}
+		m.addLog(m.now, "RADIO VERIFIED  "+usbName+" (key "+key[:8]+")", radio.ToneOK)
+	case proved && (!saved || dev.Key == ""):
+		m.trust = trustNew
+		m.addLog(m.now, "NEW RADIO  key "+key[:8]+" isn't trusted yet — run :radio trust before saved repeater passwords will be sent automatically", radio.ToneInfo)
 	case proved:
 		m.radioChanged(fmt.Sprintf("it proved key %s, but %s was saved with key %s", key[:8], dev.Name, dev.Key[:min(8, len(dev.Key))]))
 	case msg.err != nil:
@@ -112,6 +123,20 @@ func (m *Model) keySavedElsewhere(key string) (string, bool) {
 	}
 	for _, d := range m.opt.Config.Devices {
 		if d.Kind == "BLE" && d.Key == key && d.Addr != m.target.Addr {
+			return d.Name, true
+		}
+	}
+	return "", false
+}
+
+// keyTrustedOnUSB finds an already-trusted USB radio with this key at another port name, so moving
+// cables doesn't require re-trusting a radio that just proved it holds your trusted key.
+func (m *Model) keyTrustedOnUSB(key string) (string, bool) {
+	if m.opt.Config == nil || m.target.Kind != "USB" {
+		return "", false
+	}
+	for _, d := range m.opt.Config.Devices {
+		if d.Kind == "USB" && d.Key == key && d.Addr != m.target.Addr {
 			return d.Name, true
 		}
 	}
@@ -162,6 +187,8 @@ func (m *Model) savedPasswordsOK() (bool, string) {
 	switch {
 	case m.trust == trustChanged:
 		return false, "this isn't the radio they were saved with"
+	case m.trust == trustNew:
+		return false, "this radio hasn't been trusted yet (run :radio trust)"
 	case m.trust != trustVerified:
 		return false, "this radio hasn't proved which radio it is"
 	case m.target.Kind == "TCP":
@@ -174,6 +201,8 @@ func (m *Model) trustText() string {
 	switch m.trust {
 	case trustVerified:
 		return "verified · key " + radio.KeyHex(m.ready.Self.PubKey[:4])
+	case trustNew:
+		return "new radio (key " + radio.KeyHex(m.ready.Self.PubKey[:4]) + ") · run :radio trust to allow saved passwords"
 	case trustUnproven:
 		return "not verified: " + m.trustWhy
 	case trustChanged:
@@ -189,7 +218,15 @@ func (m *Model) identityRow() devRow {
 	}
 	return devRow{id: "identity", group: "Security", label: "This radio", value: m.trustText(), kind: rowAction, hint: hint,
 		press: func(m *Model) tea.Cmd {
-			m.addLog(m.now, "RADIO  "+m.trustText()+" · key "+radio.KeyHex(m.ready.Self.PubKey[:]), radio.ToneInfo)
+			full := radio.KeyHex(m.ready.Self.PubKey[:])
+			if m.trust == trustNew || m.trust == trustChanged {
+				m.ask("Trust this radio (key "+full[:8]+") so saved repeater passwords can be sent automatically?", "trust", func() tea.Cmd {
+					m.renewKey = true
+					return m.checkRadio()
+				})
+				return nil
+			}
+			m.addLog(m.now, "RADIO  "+m.trustText()+" · key "+full, radio.ToneInfo)
 			return nil
 		}}
 }
@@ -207,11 +244,15 @@ func radioCommand() command {
 			case len(a) != 1 || a[0] != "trust":
 				return fmt.Errorf("radio takes console, backup, restore or trust")
 			}
-			if m.trust != trustChanged {
-				return fmt.Errorf("this radio isn't flagged as different")
+			switch m.trust {
+			case trustNew, trustChanged:
+				m.renewKey = true
+				m.queued = m.checkRadio()
+				return nil
+			case trustUnproven:
+				return fmt.Errorf("this radio couldn't prove its identity, so it can't be trusted")
+			default:
+				return fmt.Errorf("this radio is already verified")
 			}
-			m.renewKey = true
-			m.queued = m.checkRadio()
-			return nil
 		}}
 }

@@ -564,9 +564,22 @@ func (m *Model) contactAction(s string, ct radio.Contact) (tea.Cmd, bool) {
 		m.showContactPath(ct)
 		return nil, true
 	case "K":
-		if p, ok := m.pinOf(ct.Name); ok && p.Key == ct.Key {
+		p, pinned := m.pinOf(ct.Name)
+		like, _, looks := m.lookalike(ct.Name)
+		switch {
+		case pinned && p.Key == ct.Key:
 			m.unpin(ct.Name)
-		} else {
+		case pinned:
+			m.ask(ct.Name+" already has a different trusted key. Replace it with this contact's key?", "replace", func() tea.Cmd {
+				m.pin(ct.Name, ct.Key)
+				return nil
+			})
+		case looks:
+			m.ask(ct.Name+" looks like "+like+", who you already trust. Trust this key for "+ct.Name+" as well?", "trust", func() tea.Cmd {
+				m.pin(ct.Name, ct.Key)
+				return nil
+			})
+		default:
 			m.pin(ct.Name, ct.Key)
 		}
 		return nil, true
@@ -1005,9 +1018,10 @@ func (m *Model) readLink(link string, data []byte) linkContact {
 		return lc
 	}
 	key := a.PublicKey.PublicKey()
-	lc.name, lc.key = untrusted.Text(a.AppData().Name), key[:]
+	lc.name, lc.key = untrusted.Line(a.AppData().Name), key[:]
+	wantSkel := untrusted.Skeleton(lc.name)
 	for _, ct := range m.chat.Contacts() {
-		if strings.EqualFold(ct.Name, lc.name) && ct.Key != key {
+		if ct.Key != key && (strings.EqualFold(ct.Name, lc.name) || (wantSkel != "" && untrusted.Skeleton(ct.Name) == wantSkel)) {
 			lc.clash = ct.Name
 		}
 	}

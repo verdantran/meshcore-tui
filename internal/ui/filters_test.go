@@ -94,7 +94,7 @@ func TestFilters(t *testing.T) {
 	if f == nil || f.match != "sender" || f.pattern.text != `^Spam\.Bot$` || h.m.pal.open {
 		t.Fatalf("form %+v", f)
 	}
-	if scr := h.screen(); !strings.Contains(scr, "NEW SPAM FILTER") || !strings.Contains(scr, "catches 1 of the last") {
+	if scr := h.screen(); !strings.Contains(scr, "NEW SPAM FILTER") || !strings.Contains(scr, "would catch 1 of the last") {
 		t.Fatalf("form:\n%s", scr)
 	}
 	h.key(tea.KeyEnter)
@@ -145,7 +145,7 @@ func TestFilterForm(t *testing.T) {
 	h.keys("F")
 	h.keys("n")
 	h.keys("(buy")
-	if f := h.m.chats.form; !f.bad || !strings.Contains(h.screen(), "✗ missing closing )") {
+	if f := h.m.chats.form; !f.bad || !strings.Contains(h.screen(), "✗ Invalid pattern: missing closing )") {
 		t.Fatalf("a bad pattern:\n%s", h.screen())
 	}
 	h.key(tea.KeyEnter)

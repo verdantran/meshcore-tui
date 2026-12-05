@@ -41,7 +41,7 @@ func (h *harness) makeBackup(key bool) (string, *backup.Backup) {
 		if !strings.Contains(h.screen(), "PUT THE PRIVATE KEY IN THE BACKUP") {
 			h.t.Fatalf("the key is asked about first:\n%s", h.screen())
 		}
-		h.keys("y")
+		h.typeLine("export")
 	}
 	h.until("backed up", func() bool { return strings.Contains(plainLog(h), "BACKED UP") })
 	files, _ := filepath.Glob(filepath.Join(h.m.opt.ExportDir, "radio-*.json"))
@@ -174,7 +174,8 @@ func TestARestoredKeyIsAcceptedAfterARestart(t *testing.T) {
 	z.typeLine("restore")
 	z.until("restored", func() bool { return strings.Contains(plainLog(z), "private key") })
 
-	// The app is closed before the radio proves its new key: it isn't flagged when it does.
+	// The app is closed before the radio proves its new key: it isn't flagged as a different radio
+	// when it reconnects, and :radio trust pins the restored key.
 	z.m.renewKey = false
 	if z.m.opt.Config.Devices[0].Key != "" {
 		t.Fatalf("the old key is forgotten: %q", z.m.opt.Config.Devices[0].Key)
@@ -182,8 +183,14 @@ func TestARestoredKeyIsAcceptedAfterARestart(t *testing.T) {
 	z.m.ready.Self.PubKey = a.m.ready.Self.PubKey
 	z.s = a.s // the radio now signs as the one backed up
 	z.prove(true)
+	if z.m.trust != trustNew {
+		t.Fatalf("after restart, restored key should be new (not flagged changed): %v", z.m.trust)
+	}
+	z.keys(":")
+	z.typeLine("radio trust")
+	z.until("trusted", func() bool { return z.m.trust != trustChecking })
 	if z.m.trust != trustVerified || z.m.opt.Config.Devices[0].Key != radio.KeyHex(a.m.ready.Self.PubKey[:]) {
-		t.Errorf("the restored key is taken as the radio's identity: %v %q", z.m.trust, z.m.opt.Config.Devices[0].Key)
+		t.Errorf("the restored key is taken as the radio's identity after :radio trust: %v %q", z.m.trust, z.m.opt.Config.Devices[0].Key)
 	}
 }
 

@@ -564,6 +564,37 @@ func TestProjectorMatchesProject(t *testing.T) {
 	}
 }
 
+func TestMVTRejectsZeroExtentAndHighTags(t *testing.T) {
+	// Layer with extent = 0 must be rejected rather than producing NaN/Inf coordinates.
+	zeroExtent := []byte{
+		1<<3 | 2, 4, 'r', 'o', 'a', 'd', // name = "road"
+		5 << 3, 0, // extent = 0
+	}
+	if _, err := decodeLayer(zeroExtent); err == nil {
+		t.Fatal("decodeLayer accepted extent == 0")
+	}
+
+	// Feature with tag index >= 0x80000000 must not panic (would sign-wrap on 32-bit platforms).
+	// Varint encoding of 0x80000000: 0x80 0x80 0x80 0x80 0x08
+	feat := []byte{
+		2<<3 | 2, 6, 0x80, 0x80, 0x80, 0x80, 0x08, 0x00, // tags = [0x80000000, 0]
+		3 << 3, 1, // type = Point
+	}
+	layer := append([]byte{
+		1<<3 | 2, 4, 'r', 'o', 'a', 'd',
+		3<<3 | 2, 1, 'k', // keys = ["k"]
+		4<<3 | 2, 3, 1<<3 | 2, 1, 'v', // values = ["v"]
+		2<<3 | 2, byte(len(feat)),
+	}, feat...)
+	l, err := decodeLayer(layer)
+	if err != nil {
+		t.Fatalf("decodeLayer failed on high tag: %v", err)
+	}
+	if len(l.Features) != 1 || len(l.Features[0].Props) != 0 {
+		t.Errorf("high tag should be ignored cleanly, got %+v", l.Features)
+	}
+}
+
 // BenchmarkDraw is a full redraw, as during a pan or zoom: run with go test -bench Draw ./internal/mapview.
 func BenchmarkDraw(b *testing.B) {
 	nodes := bristol()

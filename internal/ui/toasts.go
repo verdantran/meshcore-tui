@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/verdantran/meshcore-tui/internal/motion"
+	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
 
 const (
@@ -26,7 +27,7 @@ func (m *Model) pushToast(title, body string) {
 			live = append(live, t)
 		}
 	}
-	m.toasts = append(live, toast{oneLine(title), oneLine(body), m.now})
+	m.toasts = append(live, toast{untrusted.Line(title), untrusted.Line(body), m.now})
 	if len(m.toasts) > toastMax {
 		m.toasts = m.toasts[len(m.toasts)-toastMax:]
 	}

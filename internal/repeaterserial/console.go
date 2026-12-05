@@ -67,6 +67,9 @@ func (c *Console) Close() error { return c.rw.Close() }
 // Run sends a command and returns what the node printed after echoing it. until, if given, ends
 // the reply early at a line it accepts, for long output such as the log.
 func (c *Console) Run(ctx context.Context, cmd string, until func(string) bool) ([]string, error) {
+	if strings.ContainsAny(cmd, "\r\n\x00") {
+		return nil, errors.New("console command cannot contain line breaks or NUL bytes")
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for drained := false; !drained; {

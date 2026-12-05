@@ -55,16 +55,21 @@ func (m *Model) mark(ct radio.Contact) {
 // Favourites are marked only one at a time.
 func (m *Model) markShown() {
 	c := &m.contacts
+	rows := m.contactRows()
 	var shown [][32]byte
 	all := true
-	for _, ct := range m.contactRows() {
+	for _, ct := range rows {
 		if ct.Flags&radio.FlagFavourite == 0 {
 			shown = append(shown, ct.Key)
 			all = all && c.marks[ct.Key]
 		}
 	}
 	if len(shown) == 0 {
-		m.fail("MARK  nothing shown to mark: favourites are marked one at a time with space")
+		if len(rows) == 0 {
+			m.fail("MARK  no contacts shown to mark")
+		} else {
+			m.fail("MARK  only favourites are shown — press space to mark favourites one at a time")
+		}
 		return
 	}
 	for _, k := range shown {
@@ -134,7 +139,7 @@ func (m *Model) bulkRemoved(msg bulkRemovedMsg) tea.Cmd {
 	}
 	tone := radio.ToneOK
 	if len(b.failed) > 0 {
-		what += fmt.Sprintf(" · %d couldn't be: %s", len(b.failed), nameList(b.failed, 3))
+		what += fmt.Sprintf(" · %d couldn't be removed: %s", len(b.failed), nameList(b.failed, 3))
 		tone = radio.ToneWarn
 	}
 	m.addLog(m.now, what, tone)
@@ -166,13 +171,17 @@ func (m *Model) removeManyLines() []string {
 	for _, ct := range list {
 		names = append(names, ct.Name)
 	}
-	out := []string{th.Fg(th.Red, true).Render("REMOVE CONTACTS"), "",
+	heading := "REMOVE CONTACTS"
+	if len(list) == 1 {
+		heading = "REMOVE CONTACT"
+	}
+	out := []string{th.Fg(th.Red, true).Render(heading), "",
 		th.Fg(th.Text, false).Render(fmt.Sprintf("Remove %s from the radio? Their message history stays here.", plural(len(list), "contact"))),
 		th.Fg(th.Dim, false).Render(nameList(names, 5))}
 	if len(list) >= 20 {
-		out = append(out, "", th.Fg(th.Yellow, false).Render("There's no undo: :radio backup first keeps a copy of your contacts."))
+		out = append(out, "", th.Fg(th.Yellow, false).Render("This can't be undone — back up your radio first on the Device screen (6 → b) to keep a copy."))
 	}
-	return append(out, "", th.Fg(th.Dim, false).Render("y remove them · any other key cancel"))
+	return append(out, "", th.Fg(th.Dim, false).Render("y remove · any other key cancels"))
 }
 
 func (m *Model) removingLines(w int) []string {
@@ -193,7 +202,7 @@ func (m *Model) removingLines(w int) []string {
 	if len(b.failed) > 0 {
 		out = append(out, th.Fg(th.Yellow, false).Render(fmt.Sprintf("%d couldn't be removed so far", len(b.failed))))
 	}
-	hint := "esc stops after this one"
+	hint := "press esc to stop after this contact"
 	if b.stop {
 		hint = "stopping…"
 	}

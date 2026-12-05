@@ -126,20 +126,24 @@ func Games(entries []Entry) []*Game {
 		}
 		switch msg.Kind {
 		case KindNew:
-			g.Mine = msg.Colour
-			if !e.Mine {
-				g.Mine = msg.Colour.Other()
+			if g.Mine == NoColour {
+				g.Mine = msg.Colour
+				if !e.Mine {
+					g.Mine = msg.Colour.Other()
+				}
 			}
 		case KindMove:
 			cands[g] = append(cands[g], candidate{msg, e})
 		case KindSync:
-			syncs[g], g.syncedAt, g.synced = msg, e.At, true
+			if _, err := FromFEN(msg.FEN); err == nil {
+				syncs[g], g.syncedAt, g.synced = msg, e.At, true
+			}
 		case KindResign:
 			if g.End == nil {
 				g.End = &End{Why: EndResign, Mine: e.Mine, At: e.At}
 			}
 		case KindDrawAccept:
-			if g.End == nil {
+			if g.End == nil && g.Offer != nil && g.Offer.Mine != e.Mine {
 				g.End = &End{Why: EndDrawAgreed, At: e.At}
 			}
 		case KindDrawOffer:
@@ -153,13 +157,35 @@ func Games(entries []Entry) []*Game {
 }
 
 // Latest is the newest game in a conversation, the one a board shows, or nil if there's none.
+// Only the newest game's entries are replayed so old games don't slow down redraws.
 func Latest(entries []Entry) *Game {
-	gs := Games(entries)
+	sorted := slices.Clone(entries)
+	slices.SortStableFunc(sorted, func(a, b Entry) int { return a.At.Compare(b.At) })
+	seen := map[string]bool{}
+	lastID := ""
+	for _, e := range sorted {
+		if msg, ok := Parse(e.Text); ok && !seen[msg.Game] {
+			seen[msg.Game] = true
+			lastID = msg.Game
+		}
+	}
+	if lastID == "" {
+		return nil
+	}
+	var latest []Entry
+	for _, e := range sorted {
+		if msg, ok := Parse(e.Text); ok && msg.Game == lastID {
+			latest = append(latest, e)
+		}
+	}
+	gs := Games(latest)
 	if len(gs) == 0 {
 		return nil
 	}
 	return gs[len(gs)-1]
 }
+
+const maxReplayPlies = 2000
 
 func (g *Game) replay(cands []candidate, sync Msg) {
 	byPly := map[int]candidate{}
@@ -167,6 +193,9 @@ func (g *Game) replay(cands []candidate, sync Msg) {
 	for _, c := range cands {
 		if g.synced && c.entry.At.Before(g.syncedAt) {
 			continue
+		}
+		if g.Mine != NoColour && c.entry.Mine != ((c.msg.Ply%2 == 0) == (g.Mine == White)) {
+			continue // ignore a move sent by the wrong side for this ply
 		}
 		had, ok := byPly[c.msg.Ply]
 		if !ok {
@@ -184,7 +213,7 @@ func (g *Game) replay(cands []candidate, sync Msg) {
 	}
 	seen := map[string]int{g.Pos.repetitionKey(): 1}
 	repeated := false
-	for {
+	for steps := 0; steps < maxReplayPlies; steps++ {
 		c, ok := byPly[g.Ply]
 		if !ok {
 			break

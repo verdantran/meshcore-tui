@@ -150,6 +150,7 @@ func TestDrawableDropsEveryControl(t *testing.T) {
 		"a\u0085b":                "ab",
 		"a\x90+q544e\x1b\\b":      "a\uFFFD+q544eb",
 		"a\r\x1b[2Kfake":          "afake",
+		"\x1b[2Jclear\x1b[6n":     "clear",
 		"a\x1bcb\x7f":             "ab",
 		"\x1b[31mred\x1b[m\nnext": "\x1b[31mred\x1b[m\nnext",
 	} {

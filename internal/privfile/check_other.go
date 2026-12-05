@@ -13,3 +13,5 @@ func check(string, fs.FileInfo) error { return nil }
 func parents(string) error { return nil }
 
 func own(string, *os.File) error { return nil }
+
+func openNoFollow(path string) (*os.File, error) { return os.Open(path) }

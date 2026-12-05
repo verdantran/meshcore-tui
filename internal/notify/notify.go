@@ -63,7 +63,7 @@ func Resolve(setting string, env func(string) string, remote bool) Method {
 
 // clean keeps notification text to one line with no control characters, which would end an escape sequence
 // early.
-func clean(s string) string { return strings.ReplaceAll(untrusted.Text(s), "\n", " ") }
+func clean(s string) string { return untrusted.Line(s) }
 
 // Escape is the terminal sequence for a notification, with the bell first if wanted.
 func Escape(m Method, title, body string, bell bool, env func(string) string) string {
@@ -83,7 +83,11 @@ func Escape(m Method, title, body string, bell bool, env func(string) string) st
 		b.WriteString("\x1b]99;i=mc:d=1:p=body;" + body + "\x1b\\")
 		return b.String()
 	}
-	b.WriteString("\x1b]9;" + title + ": " + body + "\a")
+	msg := title + ": " + body
+	if len(msg) > 0 && msg[0] >= '0' && msg[0] <= '9' && strings.Contains(msg, ";") {
+		msg = " " + msg // avoid ConEmu/Windows Terminal OSC 9;4/6/9 subcommand prefixes
+	}
+	b.WriteString("\x1b]9;" + msg + "\a")
 	return b.String()
 }
 
@@ -109,7 +113,8 @@ var (
 func Desktop(title, body string) error {
 	switch goos {
 	case "darwin":
-		return run(nil, "osascript", "-e", `display notification `+appleQuote(body)+` with title `+appleQuote(title))
+		return run([]string{"MESHCORE_TUI_TITLE=" + clean(title), "MESHCORE_TUI_BODY=" + clean(body)},
+			"osascript", "-e", `display notification (system attribute "MESHCORE_TUI_BODY") with title (system attribute "MESHCORE_TUI_TITLE")`)
 	case "linux":
 		return run(nil, "notify-send", "--app-name=meshcore-tui", "--", clean(title), markupEscaper.Replace(clean(body)))
 	case "windows":
@@ -132,7 +137,3 @@ $n::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShel
 
 // markupEscaper escapes a notify-send body, which daemons may read as markup.
 var markupEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "'", "&apos;", `"`, "&quot;")
-
-func appleQuote(s string) string {
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(clean(s)) + `"`
-}

@@ -101,7 +101,7 @@ func (c *connectModel) scanned(msg scanMsg) tea.Cmd {
 			c.found[i], updated = t, true
 		}
 	}
-	if !updated {
+	if !updated && len(c.found) < 64 {
 		c.found = append(c.found, t)
 	}
 	c.rescan()

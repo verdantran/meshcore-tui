@@ -139,7 +139,7 @@ func (m *Model) devEditLines(w int) []string {
 	rows := m.deviceRows()
 	r := rows[dm.sel]
 	out := []string{th.Fg(th.Muted, true).Render("EDIT " + strings.ToUpper(r.label)), "",
-		th.Fg(th.Magenta, true).Render("▸ ") + dm.input.render(th, w-2, r.id == "import"), ""} // a private key never shows on screen
+		th.Fg(th.Magenta, true).Render("▸ ") + dm.input.render(th, w-2, r.id == "import" || r.id == "pin"), ""} // private keys and PINs never show on screen
 	if r.hint != "" {
 		for _, l := range strings.Split(renderWidth.Wrap(r.hint, w, " "), "\n") {
 			out = append(out, th.Fg(th.Dim, false).Render(l))

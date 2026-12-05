@@ -456,13 +456,27 @@ func TestSecretsStayOffTheConsole(t *testing.T) {
 		if !Secret(cmd) {
 			t.Errorf("%q isn't secret", cmd)
 		}
+		if strings.Contains(Redact(cmd), "hunter2") {
+			t.Errorf("Redact(%q) = %q", cmd, Redact(cmd))
+		}
 		s.Command(dundry.Key, cmd, "", t0)
-		s.OnReply(prefix(dundry), "password now: hunter2", t0)
+		s.OnReply(prefix(dundry), "> PASSWORD NOW: hunter2", t0)
 	}
+	// Reading password/bridge-secret/key settings must never dump plaintext values into Console.
+	for _, key := range []string{"guest.password", "ro.password", "bridge.secret", "prv.key"} {
+		s.Command(dundry.Key, "get "+key, "get "+key, t0)
+		s.OnReply(prefix(dundry), "> supersecret-"+key, t0)
+	}
+	// Empty password replies stay clean.
+	s.Command(dundry.Key, "get guest.password", "get guest.password", t0)
+	s.OnReply(prefix(dundry), "> ", t0)
 	for _, l := range sess.Console {
-		if strings.Contains(l.Text, "hunter2") {
+		if strings.Contains(l.Text, "hunter2") || strings.Contains(l.Text, "supersecret") {
 			t.Errorf("console shows %q", l.Text)
 		}
+	}
+	if sess.Settings["ro.password"].Value != "supersecret-ro.password" {
+		t.Errorf("settings should still track non-empty password state: %+v", sess.Settings["ro.password"])
 	}
 	if Secret("set tx 20") || Secret("ver") || Secret("") {
 		t.Error("ordinary commands aren't secret")

@@ -114,6 +114,8 @@ func decodeTile(data []byte) ([]mvtLayer, error) {
 		if len(data) > maxTile {
 			return nil, errors.New("a map tile unzipped to more than 32 MB")
 		}
+	} else if len(data) > maxTile {
+		return nil, errors.New("a map tile is larger than 32 MB")
 	}
 	p := pbuf{b: data}
 	var layers []mvtLayer
@@ -156,7 +158,11 @@ func decodeLayer(b []byte) (mvtLayer, error) {
 		case key == 4<<3|2:
 			values = append(values, decodeValue(p.bytes(), &p.err))
 		case key == 5<<3:
-			l.Extent = float64(p.varint())
+			ext := p.varint()
+			if ext == 0 {
+				return l, errTile
+			}
+			l.Extent = float64(ext)
 		default:
 			p.skip(key & 7)
 		}
@@ -167,7 +173,7 @@ func decodeLayer(b []byte) (mvtLayer, error) {
 	for _, r := range raws {
 		f := mvtFeature{Type: r.typ, Props: map[string]any{}}
 		for i := 0; i+1 < len(r.tags); i += 2 {
-			if int(r.tags[i]) < len(keys) && int(r.tags[i+1]) < len(values) {
+			if uint64(r.tags[i]) < uint64(len(keys)) && uint64(r.tags[i+1]) < uint64(len(values)) {
 				f.Props[keys[r.tags[i]]] = values[r.tags[i+1]]
 			}
 		}

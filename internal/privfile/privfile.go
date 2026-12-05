@@ -2,10 +2,15 @@
 package privfile
 
 import (
+	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
+
+const maxRead = 16 << 20 // 16 MiB cap on private config/key/tile files
 
 // Write replaces path with data, atomically.
 func Write(path string, data []byte) error {
@@ -45,18 +50,35 @@ func WriteWith(path string, write func(io.Writer) error) error {
 // Read reads a private file from a folder no one else can change, and makes it 0600 if an older
 // version, or someone's umask, left it readable by others.
 func Read(path string) ([]byte, error) {
-	f, err := os.Open(path)
+	if err := folder(filepath.Dir(path)); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, &os.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
+		}
+		return nil, err
+	}
+	f, err := openNoFollow(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	if err := folder(filepath.Dir(path)); err != nil {
+	fi, err := f.Stat()
+	if err != nil {
 		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s isn't a regular file", path)
 	}
 	if err := own(path, f); err != nil {
 		return nil, err
 	}
-	return io.ReadAll(f)
+	data, err := io.ReadAll(io.LimitReader(f, maxRead+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxRead {
+		return nil, fmt.Errorf("%s is larger than %d MB", path, maxRead>>20)
+	}
+	return data, nil
 }
 
 // Dir makes dir if need be, and refuses one that another user owns or others can write to, or that sits

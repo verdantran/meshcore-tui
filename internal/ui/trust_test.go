@@ -117,14 +117,42 @@ func TestADifferentKeyIsFlagged(t *testing.T) {
 	}
 }
 
-func TestFirstConnectionSavesTheKey(t *testing.T) {
+func TestNewRadioNeedsTrustBeforeSavedPasswords(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.until("checked", func() bool { return h.m.trust != trustChecking })
 	h.onDevice("USB", "/dev/cu.test", "")
 	h.prove(true)
+	if h.m.trust != trustNew || h.m.opt.Config.Devices[0].Key != "" {
+		t.Fatalf("an unseen radio must not be auto-trusted or pinned: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
+	}
+	if safe, why := h.m.savedPasswordsOK(); safe || !strings.Contains(why, ":radio trust") {
+		t.Fatalf("new radio must not get saved passwords automatically: %v %q", safe, why)
+	}
+
+	// Watched nodes don't auto-send saved passwords to an untrusted new radio.
+	dundry := h.contact("Dundry")
+	h.m.opt.Keychain.Set(dundry.Key, "password")
+	h.m.opt.Config.Admin.Watch = []string{radio.KeyHex(dundry.Key[:])}
+	h.m.pollWatched()
+	if sess, ok := h.m.admin.Find(dundry.Key); ok && sess.State != 0 {
+		t.Fatalf("saved password was sent to an untrusted new radio: %v", sess.State)
+	}
+
+	// Explicit :radio trust verifies and pins the key.
+	h.keys(":")
+	h.typeLine("radio trust")
+	h.until("rechecked", func() bool { return h.m.trust != trustChecking })
 	if h.m.trust != trustVerified || h.m.opt.Config.Devices[0].Key != radio.KeyHex(h.m.ready.Self.PubKey[:]) {
-		t.Errorf("the key it proved is saved: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
+		t.Errorf("trusted and saved after :radio trust: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
+	}
+
+	// Plugging that same trusted USB radio into another USB port recognises its key automatically.
+	key := radio.KeyHex(h.m.ready.Self.PubKey[:])
+	h.onDevice("USB", "/dev/cu.other", "", config.Device{Name: "MeshCore-k4", Kind: "USB", Addr: "/dev/cu.test", Key: key})
+	h.prove(true)
+	if h.m.trust != trustVerified || h.m.opt.Config.Devices[0].Key != key {
+		t.Errorf("already-trusted USB radio on a new port should verify: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
 	}
 }
 

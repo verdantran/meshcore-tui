@@ -56,7 +56,7 @@ func TestSearchMarkAllAndRemove(t *testing.T) {
 	}
 	h.keys("x")
 	scr := h.screen()
-	for _, want := range []string{"REMOVE CONTACTS", "Remove 4 contacts from the radio?", "Nantes 1", "y remove them"} {
+	for _, want := range []string{"REMOVE CONTACTS", "Remove 4 contacts from the radio?", "Nantes 1", "y remove · any other key cancels"} {
 		if !strings.Contains(scr, want) {
 			t.Errorf("the confirmation lacks %q:\n%s", want, scr)
 		}
@@ -79,7 +79,7 @@ func TestMarkingOneByOneAndClearing(t *testing.T) {
 	h.keys("/")
 	h.typeLine("nantes fav")
 	h.keys("*")
-	if len(h.m.marked()) != 0 || !strings.Contains(h.lastLog(), "favourites are marked one at a time") {
+	if len(h.m.marked()) != 0 || !strings.Contains(h.lastLog(), "only favourites are shown") {
 		t.Fatalf("* leaves favourites: %d marked, %q", len(h.m.marked()), h.lastLog())
 	}
 	h.key(tea.KeySpace)
@@ -140,7 +140,7 @@ func TestBulkRemovalStopsAndReportsFailures(t *testing.T) {
 	if c.removing != nil || c.overlay != noOverlay {
 		t.Fatal("esc stops after the one under way")
 	}
-	if l := h.lastLog(); !strings.Contains(l, "REMOVED  1 contact") || !strings.Contains(l, "stopped with 2 to go") || !strings.Contains(l, "1 couldn't be: A") {
+	if l := h.lastLog(); !strings.Contains(l, "REMOVED  1 contact") || !strings.Contains(l, "stopped with 2 to go") || !strings.Contains(l, "1 couldn't be removed: A") {
 		t.Errorf("summary: %q", l)
 	}
 }

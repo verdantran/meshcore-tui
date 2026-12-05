@@ -136,6 +136,7 @@ type Model struct {
 	helpScroll    int
 	asking        *question
 	clipGen       int // counts copies, so a timed clear never wipes something copied since
+	secretClipGen int // last copyGen that placed a secret on the clipboard
 	wifiNoted     bool
 	quitting      bool
 	tickerOn      bool
@@ -432,6 +433,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if cmd, quit := m.key(msg); quit {
 			m.shutdown()
+			if m.secretClipGen > 0 && m.secretClipGen == m.clipGen {
+				return m, tea.Sequence(tea.SetClipboard(""), tea.Quit)
+			}
 			return m, tea.Quit
 		} else if cmd != nil {
 			cmds = append(cmds, cmd)
@@ -608,7 +612,7 @@ func (s *stats) currentBatt(now time.Time) float64 {
 }
 
 func (m *Model) addLog(at time.Time, text string, tone radio.Tone) {
-	m.log = append(m.log, logLine{at: at, text: text, tone: tone})
+	m.log = append(m.log, logLine{at: at, text: untrusted.Line(text), tone: tone})
 	if len(m.log) > 500 {
 		m.log = m.log[len(m.log)-500:]
 	}
@@ -1026,9 +1030,9 @@ func (m *Model) screenKeys() []string {
 			key("t", "test the route step by step, showing signal quality at each hop"),
 			key("d", "search for a fresh route to them"), key("p", "choose repeaters for the route by hand"), key("r", "clear the saved route so messages broadcast to find a new one"),
 			key("f", "mark or unmark as favourite"), key("K", "trust their signing key so signed channel messages show as verified"), key("e", "share as a QR code and meshcore:// link (y copies it)"),
-			key("x", "remove from the radio; with contacts marked, remove all the marked ones, after asking"),
-			key("space *", "mark a contact · mark every one shown, favourites aside; again unmarks them; esc clears the marks"),
-			key("H", "show only contacts not heard in a day, a week, 30 or 90 days, or all again"),
+			key("x", "remove the selected contact from your radio (or all marked contacts, after asking)"),
+			key("space *", "mark/unmark one contact · mark all shown (skips favourites; press * again to unmark, esc clears all)"),
+			key("H", "filter to contacts not heard in a day, a week, 30 days, or 90 days (cycles back to all)"),
 			key("l", "set a map location by hand if they don't share one (leave blank to clear)"),
 			key("M", "show their route on the map (newest trace, saved route, or how they were heard)"),
 			key("I", "import a contact from a meshcore:// link"), key("a", "see radios heard nearby that aren't saved yet"), key("A", "choose which new radios are added automatically"),

@@ -141,9 +141,12 @@ func (m *Model) openBackup(path string) error {
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return fmt.Errorf("couldn't open %s: %v", filepath.Base(path), err)
+		return fmt.Errorf("couldn't open %s: %v", untrusted.Line(filepath.Base(path)), err)
 	}
 	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return fmt.Errorf("%s isn't a regular file", untrusted.Line(filepath.Base(path)))
+	}
 	b, err := backup.Parse(f)
 	if err != nil {
 		return err
@@ -257,7 +260,7 @@ func (m *Model) backupKey(s string) tea.Cmd {
 				warning += " This radio is connected over WiFi, so the key crosses your network unencrypted on its way here."
 			}
 			dm.prompt, dm.input, dm.confirm = devConfirm, lineEdit{}, devConfirmation{title: "PUT THE PRIVATE KEY IN THE BACKUP",
-				warning: warning, after: func(m *Model) tea.Cmd { return m.writeBackup() }}
+				warning: warning, word: "export", after: func(m *Model) tea.Cmd { return m.writeBackup() }}
 			return nil
 		}
 		dm.prompt = devNone
@@ -294,7 +297,12 @@ func (m *Model) writeBackup() tea.Cmd {
 	dm.busy["backup"] = m.now
 	return m.radioCall(func(ctx context.Context) tea.Msg {
 		done := func(err error) tea.Msg {
-			f.Close()
+			if err == nil {
+				err = f.Sync()
+			}
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
 			if err != nil {
 				os.Remove(path)
 			}
@@ -333,6 +341,9 @@ func (m *Model) writeBackup() tea.Cmd {
 				return done(err)
 			}
 			b.PrivateKey = fmt.Sprintf("%x", k)
+			for i := range k {
+				k[i] = 0
+			}
 		}
 		return done(b.Write(f))
 	})
@@ -357,7 +368,7 @@ func (m *Model) confirmRestore() {
 			warning += " This radio is connected over WiFi, so the key crosses your network unencrypted on its way there."
 		}
 	}
-	dm.prompt, dm.input, dm.confirm = devConfirm, lineEdit{}, devConfirmation{title: "RESTORE " + strings.ToUpper(filepath.Base(b.path)),
+	dm.prompt, dm.input, dm.confirm = devConfirm, lineEdit{}, devConfirmation{title: "RESTORE " + strings.ToUpper(untrusted.Line(filepath.Base(b.path))),
 		warning: warning, word: "restore", after: func(m *Model) tea.Cmd { return m.applyRestore() }}
 }
 

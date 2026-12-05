@@ -166,7 +166,7 @@ func plyOf(fen string) int {
 		return 0
 	}
 	n, err := strconv.Atoi(f[5])
-	if err != nil || n < 1 {
+	if err != nil || n < 1 || n > 9999 {
 		return 0
 	}
 	ply := (n - 1) * 2

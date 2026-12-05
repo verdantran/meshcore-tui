@@ -91,7 +91,14 @@ func (s *systemAdapter) connect(ctx context.Context, addr string, notify func([]
 		return nil, err
 	}
 	key := strings.ToUpper(addr)
-	p := &systemPeer{dev: dev, dropped: dropped, forget: func() { s.mu.Lock(); delete(s.peers, key); s.mu.Unlock() }}
+	var p *systemPeer
+	p = &systemPeer{dev: dev, dropped: dropped, forget: func() {
+		s.mu.Lock()
+		if s.peers[key] == p {
+			delete(s.peers, key)
+		}
+		s.mu.Unlock()
+	}}
 	s.mu.Lock()
 	s.peers[key] = p
 	s.mu.Unlock()

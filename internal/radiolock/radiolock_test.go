@@ -45,6 +45,18 @@ func TestAPortReachedByAnotherNameIsTheSameRadio(t *testing.T) {
 	}
 }
 
+func TestTCPDefaultPortNormalised(t *testing.T) {
+	dir := t.TempDir()
+	release, err := Claim(dir, "TCP", "10.0.0.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if _, err := Claim(dir, "TCP", "10.0.0.5:5000"); !errors.Is(err, ErrInUse) {
+		t.Errorf("default port and explicit :5000 should share lock, got %v", err)
+	}
+}
+
 // Another process is what the lock is for, so one is started holding it.
 func TestAnotherProcessIsRefused(t *testing.T) {
 	if dir := os.Getenv("RADIOLOCK_HOLD"); dir != "" {

@@ -42,7 +42,7 @@ func (l *Link) Settings(ctx context.Context) (Settings, error) {
 		}
 	}
 	if sc, err := c.GetDefaultFloodScope(ctx); err == nil {
-		s.Scope, s.HasScope = strings.TrimPrefix(sc.Name, "#"), true
+		s.Scope, s.HasScope = strings.TrimPrefix(untrusted.Line(sc.Name), "#"), true
 	}
 	return s, nil
 }
@@ -140,7 +140,7 @@ func ParseVars(s string) []Var {
 	var out []Var
 	for _, pair := range strings.Split(s, ",") {
 		if name, value, ok := strings.Cut(pair, ":"); ok && name != "" {
-			out = append(out, Var{name, value})
+			out = append(out, Var{untrusted.Line(name), untrusted.Line(value)})
 		}
 	}
 	return out

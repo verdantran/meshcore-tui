@@ -1211,7 +1211,7 @@ func (m *Model) messageMeta(msg store.Message) string {
 			meta += m.roomAuthor(msg)
 		}
 		if b := m.sigBadge(msg); b != "" {
-			meta += th.Paint(th.Dim, false, " · ") + b
+			meta = b + th.Paint(th.Dim, false, " · ") + meta
 		}
 		return meta
 	}

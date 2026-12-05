@@ -233,3 +233,29 @@ func TestMessagesAreOrderedByTime(t *testing.T) {
 		t.Errorf("ply %d", g.Ply)
 	}
 }
+
+func TestAdversarialChessMessages(t *testing.T) {
+	var l log
+	l.add(true, "♟abc new white")
+	// Opponent tries to flip sides mid-game and accept a non-existent draw offer.
+	l.add(false, "♟abc new white")
+	l.add(false, "♟abc draw!")
+	// Opponent tries to play white's opening move (our turn!).
+	l.add(false, "♟abc 0 e4 8000")
+	// Opponent sends a corrupt sync FEN.
+	l.add(false, "♟abc sync not-a-fen")
+	g := Latest(l.entries)
+	if g.Mine != White {
+		t.Errorf("duplicate new flipped side: %v", g.Mine)
+	}
+	if g.End != nil {
+		t.Errorf("unilateral draw accept ended game: %+v", g.End)
+	}
+	if g.Ply != 0 || len(g.Played) != 0 {
+		t.Errorf("opponent played our turn: ply=%d played=%d", g.Ply, len(g.Played))
+	}
+	// Huge fullmove numbers in FEN do not overflow plyOf.
+	if p := plyOf("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 4611686018427387905"); p != 0 {
+		t.Errorf("plyOf overflowed: %d", p)
+	}
+}

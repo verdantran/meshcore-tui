@@ -632,6 +632,9 @@ func (s *Service) loadSums() error {
 }
 
 func (s *Service) Title(c store.Convo) string {
+	if c.IsParked() {
+		return "removed channel"
+	}
 	if strings.HasPrefix(string(c), "ch:") {
 		var idx int
 		fmt.Sscanf(string(c), "ch:%d", &idx)

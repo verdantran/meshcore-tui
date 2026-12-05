@@ -194,8 +194,10 @@ func (c *Cached) Where() string { return c.inner.Where() }
 
 func (c *Cached) Forget(node [32]byte) error {
 	err := c.inner.Forget(node)
-	c.mu.Lock()
-	c.known[node] = cachedEntry{}
-	c.mu.Unlock()
+	if err == nil || errors.Is(err, keyring.ErrNotFound) {
+		c.mu.Lock()
+		c.known[node] = cachedEntry{}
+		c.mu.Unlock()
+	}
 	return err
 }

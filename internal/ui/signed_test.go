@@ -242,8 +242,12 @@ func TestPinsFromContactsAndDevice(t *testing.T) {
 		t.Errorf("contact detail:\n%s", h.screen())
 	}
 	h.keys("K")
+	if h.m.asking == nil {
+		t.Fatal("replacing an existing trusted key asks for confirmation first")
+	}
+	h.keys("y")
 	if p := h.m.pins()["Alice"]; p.Key != alice.Key || !strings.Contains(h.screen(), "✓ trusted") {
-		t.Error("K pins the contact's key")
+		t.Error("K + y pins the contact's key")
 	}
 	h.keys("K")
 	if _, ok := h.m.pins()["Alice"]; ok {

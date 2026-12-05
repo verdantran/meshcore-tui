@@ -72,8 +72,11 @@ func TestDesktopAndPlatforms(t *testing.T) {
 		t.Error("a remote session without a known terminal rings the bell")
 	}
 	Desktop(`say "hi"`, "line\nbreak \\ done")
-	if len(calls) != 1 || calls[0][0] != "osascript" || calls[0][2] != `display notification "line break \\ done" with title "say \"hi\""` {
-		t.Errorf("osascript call = %q", calls)
+	if len(calls) != 1 || calls[0][0] != "osascript" || strings.Contains(calls[0][2], "done") {
+		t.Errorf("osascript call should keep text out of argv = %q", calls)
+	}
+	if !slices.Equal(envs[0], []string{`MESHCORE_TUI_TITLE=say "hi"`, `MESHCORE_TUI_BODY=line break \ done`}) {
+		t.Errorf("osascript env = %q", envs[0])
 	}
 
 	goos = "linux"

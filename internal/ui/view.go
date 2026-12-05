@@ -17,6 +17,7 @@ import (
 	"github.com/verdantran/meshcore-tui/internal/motion"
 	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/theme"
+	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
 
 func (m *Model) View() tea.View {
@@ -75,7 +76,7 @@ func (m *Model) View() tea.View {
 	}
 	v.WindowTitle = "meshcore-tui"
 	if m.ready.Self.Name != "" {
-		v.WindowTitle = "meshcore-tui · " + m.ready.Self.Name
+		v.WindowTitle = "meshcore-tui · " + untrusted.Line(m.ready.Self.Name)
 	}
 	return v
 }
@@ -104,8 +105,8 @@ func drawable(frame string) string {
 	return b.String()
 }
 
-// plainFrame reports a frame of nothing but text, line breaks and CSI sequences, which the renderer parses and
-// keeps only for colour; anything else goes through drawable's parser.
+// plainFrame reports a frame of nothing but text, line breaks and SGR (CSI ... m) colour sequences;
+// anything else goes through drawable's parser.
 func plainFrame(frame string) bool {
 	if !utf8.ValidString(frame) {
 		return false
@@ -116,6 +117,17 @@ func plainFrame(frame string) bool {
 			if i+1 == len(frame) || frame[i+1] != '[' {
 				return false
 			}
+			j := i + 2
+			for j < len(frame) && frame[j] >= 0x30 && frame[j] <= 0x3f {
+				j++ // CSI parameter bytes
+			}
+			for j < len(frame) && frame[j] >= 0x20 && frame[j] <= 0x2f {
+				j++ // CSI intermediate bytes
+			}
+			if j >= len(frame) || frame[j] != 'm' {
+				return false
+			}
+			i = j
 		case c < 0x20 && c != '\n', c == 0x7f:
 			return false
 		case c == 0xc2 && frame[i+1] <= 0x9f: // U+0080–U+009F, and valid UTF-8 means a byte follows
@@ -126,7 +138,9 @@ func plainFrame(frame string) bool {
 }
 
 // oneLine keeps a row on its row, whatever reached it.
-func oneLine(s string) string { return strings.ReplaceAll(s, "\n", " ") }
+func oneLine(s string) string {
+	return strings.NewReplacer("\n", " ", "\u2028", " ", "\u2029", " ").Replace(s)
+}
 
 // renderWidth measures text as the renderer lays it out: per character, as wcwidth does, unless the terminal
 // says it clusters graphemes (mode 2027).

@@ -234,12 +234,19 @@ func (m *Model) deviceMsg(msg tea.Msg) tea.Cmd {
 		}
 	case keyExportedMsg:
 		delete(dm.busy, "export")
+		defer func() {
+			for i := range msg.key {
+				msg.key[i] = 0
+			}
+		}()
 		if msg.err != nil {
 			dm.prompt = devNone
 			m.fail("EXPORT KEY  " + radio.Explain(msg.err))
 			return nil
 		}
-		dm.key = hex.EncodeToString(msg.key[:])
+		if dm.prompt == devShowKey {
+			dm.key = hex.EncodeToString(msg.key[:])
+		}
 	case clipClearMsg:
 		if msg.gen == m.clipGen {
 			return m.copyText("")
@@ -465,9 +472,8 @@ func (m *Model) deviceRows() []devRow {
 				return func(ctx context.Context, d radio.Device) error { return d.SetDefaultScope(ctx, in) }, nil
 			}})
 	}
-	pin := fmt.Sprintf("%06d", s.Pin)
 	rows = append(rows,
-		devRow{id: "pin", group: "Security", label: "Bluetooth pairing PIN", value: "••••••", kind: rowEdit, initial: pin, hint: "Six digits asked for when pairing over Bluetooth.",
+		devRow{id: "pin", group: "Security", label: "Bluetooth pairing PIN", value: "••••••", kind: rowEdit, hint: "Six digits asked for when pairing over Bluetooth (current PIN is kept hidden).",
 			apply: func(in string) (devOp, error) {
 				in = strings.TrimSpace(in)
 				n, err := strconv.Atoi(in)
@@ -501,7 +507,12 @@ func (m *Model) deviceRows() []devRow {
 				if err != nil || len(b) != 64 {
 					return nil, errors.New("a private key is 128 hex characters")
 				}
-				return func(ctx context.Context, d radio.Device) error { return d.ImportKey(ctx, [64]byte(b)) }, nil
+				var k [64]byte
+				copy(k[:], b)
+				if k == ([64]byte{}) {
+					return nil, errors.New("a private key can't be all zeros")
+				}
+				return func(ctx context.Context, d radio.Device) error { return d.ImportKey(ctx, k) }, nil
 			}},
 		devRow{id: "reboot", group: "Security", label: "Reboot the radio", value: "", kind: rowAction,
 			press: func(m *Model) tea.Cmd {
@@ -636,7 +647,7 @@ func (m *Model) devicePromptKey(s string) tea.Cmd {
 		if dm.prompt == devConfirm {
 			back = dm.confirm.back
 		}
-		dm.prompt, dm.key = back, ""
+		dm.prompt, dm.key, dm.input = back, "", lineEdit{}
 		return nil
 	}
 	typing := func() {

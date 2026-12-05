@@ -27,7 +27,7 @@ func (m *Model) typing() bool {
 	switch m.tab {
 	case 0:
 		c := &m.chats
-		return c.writing || c.filtering || c.chanStage != chanNone || c.board != nil && c.board.typing
+		return c.writing || c.filtering || c.chanStage != chanNone || c.unlock != nil || (c.form != nil && c.form.field == 1) || c.board != nil && c.board.typing
 	case 1:
 		return m.contacts.filtering || m.contacts.overlay == importOverlay || m.contacts.overlay == placeOverlay
 	case 3:
@@ -40,7 +40,7 @@ func (m *Model) typing() bool {
 		}
 		return a.opened && a.pane == paneConsole
 	case 5:
-		return m.device.prompt == devEdit || m.device.prompt == devConfirm || m.device.prompt == devRestorePath
+		return m.device.prompt == devEdit || m.device.prompt == devConfirm || m.device.prompt == devRestorePath || m.device.prompt == devConsole
 	}
 	return false
 }
@@ -58,7 +58,7 @@ func (m *Model) confirming() bool {
 		return m.chats.chanStage == chanRemove || m.chats.chanStage == chanShare
 	case 1:
 		switch m.contacts.overlay {
-		case shareOverlay, removeOverlay, pruneOverlay, importConfirmOverlay:
+		case shareOverlay, removeOverlay, removeManyOverlay, pruneOverlay, importConfirmOverlay:
 			return true
 		}
 	case 4:
@@ -139,6 +139,7 @@ func (m *Model) copyText(text string) tea.Cmd {
 func (m *Model) copySecret(text string) tea.Cmd {
 	cmd := m.copyText(text)
 	gen := m.clipGen
+	m.secretClipGen = gen
 	return tea.Batch(cmd, tea.Tick(secretClipFor, func(time.Time) tea.Msg { return clipClearMsg{gen} }))
 }
 

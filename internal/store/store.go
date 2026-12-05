@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -21,17 +22,30 @@ import (
 )
 
 // Convo identifies a conversation: "ch:<idx>" for a channel, "dm:<key hex>" for a contact,
-// or "dm?:<prefix hex>" for a sender we don't have as a contact. "chx:<secret hex>" holds the history of
+// or "dm?:<prefix hex>" for a sender we don't have as a contact. "chx:<hash hex>" holds the history of
 // a channel no longer on the radio, set aside until it comes back.
 type Convo string
 
 func ChannelConvo(idx int) Convo { return Convo(fmt.Sprintf("ch:%d", idx)) }
 
-func (c Convo) IsChannel() bool         { return strings.HasPrefix(string(c), "ch:") }
-func ParkedConvo(secret [16]byte) Convo { return Convo("chx:" + hex.EncodeToString(secret[:])) }
-func (c Convo) IsParked() bool          { return strings.HasPrefix(string(c), "chx:") }
-func ContactConvo(key [32]byte) Convo   { return Convo("dm:" + radio.KeyHex(key[:])) }
-func UnknownConvo(p [6]byte) Convo      { return Convo("dm?:" + radio.KeyHex(p[:])) }
+func (c Convo) IsChannel() bool { return strings.HasPrefix(string(c), "ch:") }
+
+const parkedDomain = "meshcore-tui parked channel v1\x00"
+
+// ParkedConvo keys a set-aside channel by a one-way hash of its secret so raw channel keys never sit in convo IDs.
+func ParkedConvo(secret [16]byte) Convo {
+	h := sha256.New()
+	h.Write([]byte(parkedDomain))
+	h.Write(secret[:])
+	return Convo("chx:" + hex.EncodeToString(h.Sum(nil)))
+}
+
+// LegacyParkedConvo matches rows parked before ParkedConvo hashed the secret, so rejoining still re-attaches them.
+func LegacyParkedConvo(secret [16]byte) Convo { return Convo("chx:" + hex.EncodeToString(secret[:])) }
+
+func (c Convo) IsParked() bool        { return strings.HasPrefix(string(c), "chx:") }
+func ContactConvo(key [32]byte) Convo { return Convo("dm:" + radio.KeyHex(key[:])) }
+func UnknownConvo(p [6]byte) Convo    { return Convo("dm?:" + radio.KeyHex(p[:])) }
 
 type State int
 
@@ -173,7 +187,7 @@ func Open(path string) (*Store, error) {
 			return nil, err
 		}
 	}
-	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(3000)&_pragma=synchronous(NORMAL)")
+	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(3000)&_pragma=synchronous(NORMAL)&_pragma=secure_delete(ON)")
 	if err != nil {
 		return nil, err
 	}
@@ -386,11 +400,11 @@ func (s *Store) AwaitingSig(device string, c Convo, sentAt time.Time) ([]Message
 		device, string(c), int(SigValid), sentAt.UnixMilli())
 }
 
-// SignedBefore reports whether another message in a conversation, with the same time and text, already
-// carries a valid signature by a key: a copy of it is a replay, however long ago the first came.
-func (s *Store) SignedBefore(device string, c Convo, sentAt time.Time, text string, key []byte, not int64) (bool, error) {
-	msgs, err := s.queryMessages(`SELECT `+messageCols+` FROM messages WHERE device = ? AND convo = ? AND sent_at = ? AND sig = ? AND sig_key = ? AND id != ?`,
-		device, string(c), sentAt.UnixMilli(), int(SigValid), key, not)
+// SignedBefore reports whether another message on this device, with the same time and text, already
+// carries a valid signature by a key: a copy of it (even in another channel sharing a 1-byte hash) is a replay.
+func (s *Store) SignedBefore(device string, _ Convo, sentAt time.Time, text string, key []byte, not int64) (bool, error) {
+	msgs, err := s.queryMessages(`SELECT `+messageCols+` FROM messages WHERE device = ? AND sent_at = ? AND sig = ? AND sig_key = ? AND id != ?`,
+		device, sentAt.UnixMilli(), int(SigValid), key, not)
 	for _, m := range msgs {
 		if m.Text == text {
 			return true, err
@@ -852,10 +866,10 @@ func (s *Store) SearchContext(ctx context.Context, device, q string, c Convo, li
 		device, string(c), likePattern(q), likePattern(q), limit)
 }
 
-// ChessMessages returns the messages in a conversation that could be chess moves, those starting with ♟, oldest
-// first: a game is rebuilt from them, however long ago it started.
+// ChessMessages returns the newest messages in a conversation that could be chess moves (up to 2000),
+// oldest first: a game is rebuilt from them without unbounded query cost.
 func (s *Store) ChessMessages(device string, c Convo) ([]Message, error) {
-	return s.queryMessages(`SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND convo = ? AND text LIKE '♟%' ORDER BY id`,
+	return s.queryMessages(`SELECT `+messageCols+` FROM (SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND convo = ? AND text LIKE '♟%' ORDER BY id DESC LIMIT 2000) ORDER BY id`,
 		device, string(c))
 }
 
@@ -884,10 +898,10 @@ func (s *Store) Each(ctx context.Context, device string, c Convo, fn func(Messag
 			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages WHERE device = ? AND convo = ? AND id > ? ORDER BY id LIMIT ?`,
 				device, string(c), after.ID, eachBatch)
 		case after.ID == 0:
-			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? ORDER BY convo, id LIMIT ?`,
+			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND convo NOT LIKE 'chx:%' ORDER BY convo, id LIMIT ?`,
 				device, eachBatch)
 		default:
-			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND (convo, id) > (?, ?) ORDER BY convo, id LIMIT ?`,
+			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND convo NOT LIKE 'chx:%' AND (convo, id) > (?, ?) ORDER BY convo, id LIMIT ?`,
 				device, string(after.Convo), after.ID, eachBatch)
 		}
 		if err != nil {

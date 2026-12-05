@@ -41,7 +41,9 @@ type Repeater struct {
 	con    *Console
 	self   radio.Contact
 	tag    uint32
+	ctx    context.Context
 	cancel context.CancelFunc
+	closed bool
 	once   sync.Once
 }
 
@@ -80,14 +82,18 @@ func (r *Repeater) emit(e radio.Event) {
 func (r *Repeater) Close() error {
 	var err error
 	r.once.Do(func() {
-		if r.cancel != nil {
-			r.cancel()
-		}
 		r.mu.Lock()
-		if r.con != nil {
-			err = r.con.Close()
-		}
+		r.closed = true
+		cancel := r.cancel
+		con := r.con
+		r.con = nil
 		r.mu.Unlock()
+		if cancel != nil {
+			cancel()
+		}
+		if con != nil {
+			err = con.Close()
+		}
 	})
 	return err
 }
@@ -130,7 +136,10 @@ func (r *Repeater) get(ctx context.Context, key string) string {
 }
 
 func (r *Repeater) Start(ctx context.Context) {
-	ctx, r.cancel = context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(ctx)
+	r.mu.Lock()
+	r.ctx, r.cancel = ctx, cancel
+	r.mu.Unlock()
 	go func() {
 		step := func(key, label, detail string, s radio.StepState) {
 			r.emit(radio.BootStep{Key: key, Label: label, Detail: detail, State: s})
@@ -199,23 +208,43 @@ func (r *Repeater) Start(ctx context.Context) {
 // lost reports a closed port and keeps trying to reopen it, as it does when the node reboots.
 func (r *Repeater) lost() {
 	r.mu.Lock()
-	if r.reopen == nil || r.con == nil {
+	if r.reopen == nil || r.con == nil || r.closed {
 		r.mu.Unlock()
 		return
 	}
 	old := r.con
 	r.con = nil
+	ctx := r.ctx
 	r.mu.Unlock()
 	old.Close()
 	r.emit(radio.Lost{Err: ErrClosed})
 	go func() {
 		for {
-			time.Sleep(retryEvery)
+			if ctx != nil {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(retryEvery):
+				}
+			} else {
+				time.Sleep(retryEvery)
+			}
+			r.mu.Lock()
+			closed := r.closed
+			r.mu.Unlock()
+			if closed {
+				return
+			}
 			rw, err := r.reopen()
 			if err != nil {
 				continue
 			}
 			r.mu.Lock()
+			if r.closed {
+				r.mu.Unlock()
+				rw.Close()
+				return
+			}
 			r.con = NewConsole(rw)
 			r.mu.Unlock()
 			r.emit(radio.Restored{})
@@ -372,12 +401,18 @@ func ParseACL(lines []string) []meshcore.ACLEntry {
 
 // SendCLI runs a command and hands back its output as a console reply.
 func (r *Repeater) SendCLI(ctx context.Context, key [32]byte, command string) error {
+	r.mu.Lock()
+	base := r.ctx
+	r.mu.Unlock()
+	if base == nil {
+		base = context.Background()
+	}
 	go func() {
 		timeout, until := cmdTimeout, (func(string) bool)(nil)
 		if strings.TrimSpace(command) == "log" {
 			timeout, until = logTimeout, func(l string) bool { return strings.HasSuffix(strings.TrimSpace(l), "EOF") }
 		}
-		lines, err := r.lines(context.Background(), command, until, timeout)
+		lines, err := r.lines(base, command, until, timeout)
 		text := Reply(lines)
 		switch {
 		case errors.Is(err, ErrClosed):

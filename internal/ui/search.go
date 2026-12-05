@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"golang.org/x/text/unicode/norm"
@@ -214,15 +215,7 @@ func (m *Model) highlight(line, query string, base theme.RGB, marks []emph) stri
 	th := m.th
 	var spans []span
 	if q := strings.ToLower(strings.TrimSpace(query)); q != "" {
-		lower := strings.ToLower(line)
-		for i := 0; ; {
-			j := strings.Index(lower[i:], q)
-			if j < 0 {
-				break
-			}
-			spans = append(spans, span{i + j, i + j + len(q), 0})
-			i += j + len(q)
-		}
+		spans = append(spans, matchSpans(line, q)...)
 	}
 	self := ""
 	if m.chat != nil {
@@ -239,8 +232,8 @@ func (m *Model) highlight(line, query string, base theme.RGB, marks []emph) stri
 	var b strings.Builder
 	pos := 0
 	for _, sp := range spans {
-		if sp.start < pos {
-			continue // overlaps a span already drawn
+		if sp.start < pos || sp.end < sp.start || sp.end > len(line) {
+			continue // overlaps a span already drawn, or out of bounds
 		}
 		b.WriteString(emphRender(th, base, line[pos:sp.start], marksIn(marks, pos, sp.start)))
 		seg := line[sp.start:sp.end]
@@ -256,6 +249,55 @@ func (m *Model) highlight(line, query string, base theme.RGB, marks []emph) stri
 	}
 	b.WriteString(emphRender(th, base, line[pos:], marksIn(marks, pos, len(line))))
 	return b.String()
+}
+
+// matchSpans finds case-insensitive matches of an already-lowercased query q in line, returning valid
+// UTF-8 byte spans in the original line even when strings.ToLower changes a rune's byte length (e.g. İ).
+func matchSpans(line, q string) []span {
+	ascii := true
+	for i := 0; i < len(line); i++ {
+		if line[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	var spans []span
+	if ascii {
+		lower := strings.ToLower(line)
+		for i := 0; ; {
+			j := strings.Index(lower[i:], q)
+			if j < 0 {
+				return spans
+			}
+			spans = append(spans, span{i + j, i + j + len(q), 0})
+			i += j + len(q)
+		}
+	}
+	var low strings.Builder
+	low.Grow(len(line))
+	startOf := make([]int, 0, len(line))
+	endOf := make([]int, 0, len(line))
+	for i := 0; i < len(line); {
+		r, sz := utf8.DecodeRuneInString(line[i:])
+		lr := strings.ToLower(string(r))
+		end := i + sz
+		low.WriteString(lr)
+		for range len(lr) {
+			startOf = append(startOf, i)
+			endOf = append(endOf, end)
+		}
+		i = end
+	}
+	lower := low.String()
+	for i := 0; ; {
+		j := strings.Index(lower[i:], q)
+		if j < 0 {
+			return spans
+		}
+		at := i + j
+		spans = append(spans, span{startOf[at], endOf[at+len(q)-1], 0})
+		i = at + len(q)
+	}
 }
 
 // fileName keeps a conversation's name to what's safe in a file name: letters, digits, - and _. Names come

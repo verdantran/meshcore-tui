@@ -351,17 +351,25 @@ func (m *Model) unpin(name string) {
 
 // knownKeys are full public keys we could check a signature with: us, contacts, nodes heard, and pins.
 func (m *Model) knownKeys() [][32]byte {
-	keys := [][32]byte{m.ready.Self.PubKey}
+	seen := map[[32]byte]bool{}
+	var keys [][32]byte
+	add := func(k [32]byte) {
+		if k != ([32]byte{}) && !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	add(m.ready.Self.PubKey)
 	if m.chat != nil {
 		for _, c := range m.chat.Contacts() {
-			keys = append(keys, c.Key)
+			add(c.Key)
 		}
 	}
 	for _, h := range m.contacts.heard {
-		keys = append(keys, h.c.Key)
+		add(h.c.Key)
 	}
 	for _, p := range m.pins() {
-		keys = append(keys, p.Key)
+		add(p.Key)
 	}
 	return keys
 }
@@ -654,15 +662,18 @@ func (m *Model) sigArrived(msg store.Message) {
 	}
 }
 
-// judge is what a signature is judged against: who's pinned, and the look-alike index.
+// judge is what a signature is judged against: who's pinned, revoked v2 keys, and the look-alike index.
 type judge struct {
-	th   theme.Theme
-	now  time.Time
-	pins map[string]store.Pin
-	ix   *nameIndex
+	th      theme.Theme
+	now     time.Time
+	pins    map[string]store.Pin
+	revoked map[[32]byte]bool
+	ix      *nameIndex
 }
 
-func (m *Model) judge() judge { return judge{th: m.th, now: m.now, pins: m.pins(), ix: m.names()} }
+func (m *Model) judge() judge {
+	return judge{th: m.th, now: m.now, pins: m.pins(), revoked: m.sigKeys().revoked, ix: m.names()}
+}
 
 // frozenJudge judges as things stand now, from another goroutine: the pins and index it holds are only
 // ever replaced, never changed, and it keeps its own memo of names.
@@ -788,6 +799,9 @@ func (m *Model) names() *nameIndex {
 	for n, p := range pins {
 		sk := ix.skeleton(n)
 		ix.pinned[sk] = append(ix.pinned[sk], n)
+		if prev, ok := ix.owner[p.Key]; !ok || n < prev {
+			ix.owner[p.Key] = n
+		}
 		keys[p.Key] = true
 	}
 	for k := range keys {
@@ -827,6 +841,9 @@ func (j judge) verdict(msg store.Message) (string, theme.RGB, bool) {
 	}
 	switch msg.Sig {
 	case store.SigValid:
+		if len(msg.SigKey) == 32 && j.revoked[[32]byte(msg.SigKey)] {
+			return "⚠ cancelled key", th.Red, true
+		}
 		switch {
 		case !pinned:
 			if owner := j.keyOwner(msg.SigKey); owner != "" && j.ix.canonical(owner) != j.ix.canonical(msg.Sender) {
@@ -872,7 +889,7 @@ func (m *Model) signatureSummary(dec packets.Decoded) string {
 		return fmt.Sprintf("%s · signature from key %s (message wasn't received)", dec.Channel, radio.KeyHex(d.KeyID[:4]))
 	}
 	verdict, _, _ := m.sigVerdict(msg)
-	return fmt.Sprintf("%s · signature for %s: %s · %s", dec.Channel, msg.Sender, msg.Text, verdict)
+	return fmt.Sprintf("%s · signature for %s: %s · %s", dec.Channel, untrusted.Line(msg.Sender), untrusted.Line(msg.Text), verdict)
 }
 
 // roomAuthor describes who the room server says wrote a post: the 4 key bytes it names them by, which don't
@@ -909,6 +926,10 @@ func (m *Model) pinPicked(msg store.Message) {
 		return
 	}
 	key := [32]byte(msg.SigKey)
+	if m.sigKeys().revoked[key] {
+		m.fail("TRUST  this key was cancelled by its owner and can't be trusted")
+		return
+	}
 	p, pinned := m.pinOf(msg.Sender)
 	like, _, looks := m.lookalike(msg.Sender)
 	switch {

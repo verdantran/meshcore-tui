@@ -409,12 +409,15 @@ func TestReplaysAndPinClashes(t *testing.T) {
 	if again, _ := s.SignedBefore(dev, ch, at, first.Text, key[:], first.ID); again {
 		t.Error("a message isn't a replay of itself")
 	}
+	if again, _ := s.SignedBefore(dev, ChannelConvo(2), at, first.Text, key[:], copied.ID); !again {
+		t.Error("a copy replayed into another channel is also a replay")
+	}
 	for _, c := range []struct {
 		convo Convo
 		at    time.Time
 		text  string
 		key   []byte
-	}{{ChannelConvo(2), at, first.Text, key[:]}, {ch, at.Add(time.Second), first.Text, key[:]}, {ch, at, "other", key[:]}, {ch, at, first.Text, []byte{1}}} {
+	}{{ch, at.Add(time.Second), first.Text, key[:]}, {ch, at, "other", key[:]}, {ch, at, first.Text, []byte{1}}} {
 		if again, _ := s.SignedBefore(dev, c.convo, c.at, c.text, c.key, copied.ID); again {
 			t.Errorf("not the same message: %+v", c)
 		}
