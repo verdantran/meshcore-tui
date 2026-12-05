@@ -40,7 +40,7 @@ The app asks before some of these changes, but it doesn't know your local rules.
 
 ## The commands
 
-These are the commands of MeshCore firmware v1.18.0, read from its source. Some depend on the board: WiFi commands only answer on WiFi builds, and the FEM gain only on boards with a front-end module. [MeshCore's CLI reference](https://github.com/meshcore-dev/MeshCore/blob/main/docs/cli_commands.md) has more detail on the shared settings.
+These are the commands of MeshCore firmware v1.19.0, read from its source. Some depend on the board: WiFi commands only answer on WiFi builds, screen settings only on boards with a screen, the FEM gain only on boards with a front-end module, and the GPS guard only on firmware built with it. [MeshCore's CLI reference](https://github.com/meshcore-dev/MeshCore/blob/main/docs/cli_commands.md) has more detail on the shared settings.
 
 ### Your own radio
 

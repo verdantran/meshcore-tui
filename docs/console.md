@@ -26,7 +26,7 @@ The app asks before some of these changes, but it doesn't know your local rules.
 
 ## The commands
 
-These are the commands of MeshCore firmware v1.18.0, read from its source. Some depend on the board: WiFi commands only answer on WiFi builds, and the FEM gain only on boards with a front-end module. [MeshCore's CLI reference](https://github.com/meshcore-dev/MeshCore/blob/main/docs/cli_commands.md) has more detail on the shared settings.
+These are the commands of MeshCore firmware v1.19.0, read from its source. Some depend on the board: WiFi commands only answer on WiFi builds, screen settings only on boards with a screen, the FEM gain only on boards with a front-end module, and the GPS guard only on firmware built with it. [MeshCore's CLI reference](https://github.com/meshcore-dev/MeshCore/blob/main/docs/cli_commands.md) has more detail on the shared settings.
 
 ### Your own radio
 
@@ -68,10 +68,28 @@ These are the commands of MeshCore firmware v1.18.0, read from its source. Some 
 | `board` |  | The board's name. |
 | `get` / `set name` | `<name>` | The radio's name, as other nodes see it. |
 | `set pin` | `<6 digits>` | The Bluetooth pairing PIN; anything paired will need to pair again. |
+| `get` / `set ble.name` | `[<name>]` | The Bluetooth name; leave it empty for the default. Takes effect after a reboot. |
+| `get` / `set buzzer` | `on\|off` | The buzzer, the same as its toggle on the radio's screen. |
+| `get` / `set adc.multiplier` | `<0–10>` | Calibrates the battery reading; 0 uses the board's own. |
 | `get` / `set tz.offset` | `<hours>` | The time zone offset, for boards with a screen. |
 | `reboot` |  | Restarts the radio; the link reconnects by itself. |
 | `poweroff` |  | Switches the radio off; someone has to switch it back on. |
 | `shutdown` |  | The same as poweroff. |
+
+#### Screen
+
+| Command | Takes | What it does |
+|---|---|---|
+| `get` / `set ui.show_clock` | `0\|1` | Whether the screen shows the clock. |
+| `get` / `set ui.auto_off_delay` | `<seconds>` | Seconds before the screen turns off; 0 keeps it on. |
+| `get` / `set ui.auto_off_blank` | `0\|1` | Whether an e-ink screen is cleared when it turns off, rather than left showing its last page. |
+| `get` / `set ui.auto_off_keep_msgs` | `0\|1` | With auto_off_blank on, leaves a message preview showing instead of clearing it. |
+| `get` / `set ui.backlight_delay` | `<seconds>` | Seconds before the backlight goes off: 0 lights it only from its button, -1 keeps it on, -2 keeps it off. |
+| `get` / `set ui.backlight_on_keys` | `0\|1` | Whether a key press lights the backlight. |
+| `get` / `set ui.backlight_on_msgs` | `0\|1` | Whether a new message lights the backlight. |
+| `get` / `set ui.max_partial` | `<n>` | Partial e-ink refreshes before a full one, which clears tearing; 0 always refreshes fully. |
+| `get` / `set ui.nd_name` | `0\|1` | Whether node discovery shows names (1) or key prefixes (0). |
+| `get` / `set ui.gps_action` | `toggle\|once` | What the GPS key does: toggle turns the GPS on and off, once gets one fix. |
 
 #### WiFi
 
@@ -84,6 +102,24 @@ These are the commands of MeshCore firmware v1.18.0, read from its source. Some 
 | `get wifi.status` |  | Whether it's connected. |
 | `get wifi.ip` |  | Its address on the network. |
 
+#### GPS
+
+| Command | Takes | What it does |
+|---|---|---|
+| `gps` |  | GPS status: on or off, whether it's searching, the last fix and its age, and how often it looks. |
+| `gps on` |  | Turns the GPS on. |
+| `gps off` |  | Turns the GPS off. |
+| `gps once` | `[-s]` | Gets one fix now, switching the GPS on until it has one; -s also sets the clock from it. |
+| `gps period` | `[<0\|period>]` | How often it looks for a fix: 0 tracks all the time, or a period such as 30m, 2h or 1d. Setting one turns the GPS on. |
+| `gps firstfix` | `[<0\|time>]` | How long it keeps trying for its first fix after starting, up to 1d; 0 is no limit. |
+| `gps fix` |  | The last fix: position, satellites and how long ago. |
+| `gps fix_stats` |  | Time to a first fix, the last and the longest, and how many starts in a row found one or didn't. |
+| `gps sync` |  | Sets the clock from the GPS. |
+| `gps diag` |  | GPS diagnostics. |
+| `gps guard` | `[on\|off\|accept]` | The anti-spoofing guard, on firmware built with it: its status, on or off, or accept to take the GPS time after a clock alert. |
+| `gps fence` | `[<metres>]` | How far from the set lat and lon a fix may be before the guard rejects it, in metres; 0 turns the fence off. |
+| `gps ref` |  | The position the guard checks fixes against, which follows lat and lon. |
+
 
 ### Repeaters and room servers
 
@@ -95,6 +131,7 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 |---|---|---|
 | `ver` |  | The firmware version and build date. |
 | `board` |  | The board's name. |
+| `power` |  | Battery millivolts, and whether USB, solar, an external supply or the charger is active. |
 | `clock` |  | The node's clock. |
 | `clock sync` |  | Sets the node's clock from the time this message was sent. |
 | `time` | `<epoch seconds>` | Sets the node's clock; it only moves forwards. |
@@ -173,13 +210,21 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 
 | Command | Takes | What it does |
 |---|---|---|
-| `gps` |  | GPS status, on boards with GPS. |
+| `gps` |  | GPS status: on or off, whether it's searching, the last fix and its age, and how often it looks. |
 | `gps on` |  | Turns the GPS on. |
 | `gps off` |  | Turns the GPS off. |
+| `gps once` | `[-s]` | Gets one fix now, switching the GPS on until it has one; -s also sets the clock from it. |
+| `gps period` | `[<0\|period>]` | How often it looks for a fix: 0 tracks all the time, or a period such as 30m, 2h or 1d. Setting one turns the GPS on. |
+| `gps firstfix` | `[<0\|time>]` | How long it keeps trying for its first fix after starting, up to 1d; 0 is no limit. |
+| `gps fix` |  | The last fix: position, satellites and how long ago. |
+| `gps fix_stats` |  | Time to a first fix, the last and the longest, and how many starts in a row found one or didn't. |
 | `gps sync` |  | Sets the clock from the GPS. |
 | `gps setloc` |  | Sets the node's location from the GPS. |
-| `gps advert` | `[none\|share\|prefs]` | Whether adverts carry the GPS location. |
+| `gps advert` | `[none\|share\|prefs]` | Whether adverts carry a location; the same as the advert.loc setting. |
 | `gps diag` |  | GPS diagnostics. |
+| `gps guard` | `[on\|off\|accept]` | The anti-spoofing guard, on firmware built with it: its status, on or off, or accept to take the GPS time after a clock alert. |
+| `gps fence` | `[<metres>]` | How far from the set lat and lon a fix may be before the guard rejects it, in metres; 0 turns the fence off. |
+| `gps ref` |  | The position the guard checks fixes against, which follows lat and lon. |
 | `sensor list` |  | The sensors' settings. |
 | `sensor get` | `<key>` | One sensor setting. |
 | `sensor set` | `<key> <value>` | Changes a sensor setting. |
@@ -191,6 +236,7 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 | `get` / `set name` | `<text>` | Name: The name other nodes see in adverts. |
 | `get` / `set lat` | `<-90–90>` | Latitude: Shared in adverts. Use 0 to keep the location private. |
 | `get` / `set lon` | `<-180–180>` | Longitude |
+| `get` / `set advert.loc` | `prefs\|share\|none` | Location in adverts: prefs shares the latitude and longitude set here, share the GPS position, none neither. |
 | `get` / `set owner.info` | `<text>` | Owner info: Who runs this node. A \| starts a new line. |
 | `get role` |  | Role |
 | `get public.key` |  | Public key |
@@ -237,6 +283,7 @@ Marked *repeater* where a room server doesn't have it, and *USB only* where it o
 | Command | Takes | What it does |
 |---|---|---|
 | `get` / `set guest.password` | `<password>` | Guest password |
+| `get` / `set ro.password` | `<password>` | *repeater*. Read-only password: Logs in with full telemetry but no admin. Leave it empty to turn read-only logins off. |
 
 #### Settings: Power
 

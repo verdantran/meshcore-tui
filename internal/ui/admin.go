@@ -1051,7 +1051,7 @@ func dangerous(cmd string) string {
 		return "This replaces the node's identity. Every contact will see it as a new node."
 	case "radio", "freq", "bw", "sf", "cr":
 		return "A wrong value strands the node off-frequency, out of reach. Try `tempradio` first: it reverts by itself."
-	case "password", "guest.password":
+	case "password", "guest.password", "ro.password":
 		return "This changes a password on the node. Note it down: there's no recovery over the air."
 	default:
 		if st, ok := admin.Lookup(key); !ok {

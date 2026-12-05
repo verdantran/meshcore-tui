@@ -1,5 +1,6 @@
 # Settings a repeater or room server exposes through its command console as `get <key>` / `set <key> <value>`.
-# Keys are the ones the firmware's CommonCLI handles (firmware 1.17). `default` is what the simulator starts with.
+# Keys are the ones firmware v1.19.0 handles in CommonCLI, CommonRadioPrefs and the boards' own code.
+# `default` is what the simulator starts with.
 #
 # kind: text | password | bool (on/off) | int | float | choice | radio (freq,bw,sf,cr)
 # write: when `set` takes different words from what `get` prints, the word to send for each value
@@ -31,6 +32,15 @@ kind = "float"
 min = -180.0
 max = 180.0
 default = "-2.639"
+
+[[setting]]
+key = "advert.loc"
+label = "Location in adverts"
+group = "Identity"
+kind = "choice"
+options = ["prefs", "share", "none"]
+default = "prefs"
+help = "prefs shares the latitude and longitude set here, share the GPS position, none neither."
 
 [[setting]]
 key = "owner.info"
@@ -271,6 +281,15 @@ label = "Guest password"
 group = "Access"
 kind = "password"
 default = ""
+
+[[setting]]
+key = "ro.password"
+label = "Read-only password"
+group = "Access"
+kind = "password"
+roles = ["repeater"]
+default = ""
+help = "Logs in with full telemetry but no admin. Leave it empty to turn read-only logins off."
 
 [[setting]]
 key = "allow.read.only"
