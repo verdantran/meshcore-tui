@@ -276,7 +276,12 @@ func TestPasteCannotTriggerModalHotkeysOrConfirm(t *testing.T) {
 		t.Fatalf("paste in filter panel executed hotkeys: rules=%d asking=%v", len(h.m.opt.Config.Messages.Filters), h.m.asking)
 	}
 
-	// Short terminal + F12 debug pane must not panic View().
-	h.m.w, h.m.h, h.m.debug = 40, 10, true
-	_ = h.m.View()
+	// Short and narrow terminals (including F12 debug pane) must not panic View() across tabs.
+	for _, sz := range [][2]int{{40, 10}, {3, 4}, {1, 1}, {2, 20}} {
+		h.m.w, h.m.h, h.m.debug = sz[0], sz[1], true
+		for _, tab := range "1234567" {
+			h.keys(string(tab))
+			_ = h.m.View()
+		}
+	}
 }

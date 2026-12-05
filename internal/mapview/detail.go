@@ -385,7 +385,10 @@ func (d *Detail) addTile(t Tile, layers []mvtLayer) {
 				if name == "" {
 					name, _ = f.Props["name"].(string)
 				}
-				if f.Type == mvtPoint && rank > 0 && name != "" && len(f.Parts) > 0 && len(f.Parts[0]) > 0 {
+				if len(name) > 256 {
+					name = name[:256]
+				}
+				if f.Type == mvtPoint && rank > 0 && name != "" && len(f.Parts) > 0 && len(f.Parts[0]) > 0 && len(d.Places) < 50_000 {
 					q := ll(f.Parts[0][0])
 					d.Places = append(d.Places, Place{Name: untrusted.Line(name), Lat: q[1], Lon: q[0], Rank: rank})
 				}

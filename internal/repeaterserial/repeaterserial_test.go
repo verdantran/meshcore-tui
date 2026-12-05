@@ -493,4 +493,17 @@ func TestUSBSigning(t *testing.T) {
 	if err := u.SendChannelData(ctx, 1, 0, nil); err == nil {
 		t.Error("console")
 	}
+	u.Close()
+	if _, err := u.SendText(ctx, [32]byte{}, "x"); !errors.Is(err, ErrClosed) {
+		t.Errorf("closed SendText = %v, want ErrClosed", err)
+	}
+	if _, err := u.SyncContacts(ctx); !errors.Is(err, ErrClosed) {
+		t.Errorf("closed SyncContacts = %v, want ErrClosed", err)
+	}
+	if u.Device() != nil {
+		t.Error("closed Device should be nil")
+	}
+	if _, err := u.Channels(ctx); !errors.Is(err, ErrClosed) {
+		t.Errorf("closed Channels = %v, want ErrClosed", err)
+	}
 }

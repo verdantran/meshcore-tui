@@ -143,6 +143,7 @@ func decodeTile(data []byte) ([]mvtLayer, error) {
 const (
 	maxTileLayers   = 64
 	maxLayerTable   = 32_768
+	maxValueLen     = 512
 	maxTileFeatures = 50_000
 	maxTilePoints   = 200_000
 	maxFeatureTags  = 32
@@ -171,7 +172,11 @@ func decodeLayerBudget(b []byte, featuresLeft, pointsLeft *int) (mvtLayer, error
 		key := p.varint()
 		switch {
 		case key == 1<<3|2:
-			l.Name = string(p.bytes())
+			nb := p.bytes()
+			if len(nb) > maxValueLen {
+				nb = nb[:maxValueLen]
+			}
+			l.Name = string(nb)
 		case key == 2<<3|2:
 			fb := p.bytes()
 			if len(rawBytes) < *featuresLeft {
@@ -180,6 +185,9 @@ func decodeLayerBudget(b []byte, featuresLeft, pointsLeft *int) (mvtLayer, error
 		case key == 3<<3|2:
 			kb := p.bytes()
 			if len(keys) < maxLayerTable {
+				if len(kb) > maxValueLen {
+					kb = kb[:maxValueLen]
+				}
 				keys = append(keys, string(kb))
 			}
 		case key == 4<<3|2:
@@ -259,7 +267,11 @@ func decodeValue(b []byte, err *error) any {
 		key := p.varint()
 		switch key {
 		case 1<<3 | 2:
-			v = string(p.bytes())
+			sb := p.bytes()
+			if len(sb) > maxValueLen {
+				sb = sb[:maxValueLen]
+			}
+			v = string(sb)
 		case 2<<3 | 5:
 			if b := p.fixed(4); b != nil {
 				v = float64(math.Float32frombits(binary.LittleEndian.Uint32(b)))

@@ -256,10 +256,10 @@ func (m *Model) panel(title string, body []string, w, h int, accent theme.RGB, f
 		edge = accent
 	}
 	paint := func(s string) string { return th.Paint(edge, false, s) }
-	head := th.Paint(accent, true, "▌") + th.Paint(th.Muted, true, truncate(title, w-6)+" ")
+	head := th.Paint(accent, true, "▌") + th.Paint(th.Muted, true, truncate(title, max(w-6, 0))+" ")
 	top := paint(tl+hz) + head + paint(strings.Repeat(hz, max(w-4-visibleWidth(head), 0))+hz+tr)
 	out := []string{top}
-	inner := w - 4
+	inner := max(w-4, 0)
 	// A row must never contain a line break, or the panel would draw taller than it thinks.
 	var rows []string
 	for _, b := range body {
@@ -483,7 +483,7 @@ func (m *Model) screenBox(tab, w, h int, focused bool) []string {
 	if !focused {
 		accent = th.Muted
 	}
-	iw, ih := w-4, h-2
+	iw, ih := max(w-4, 0), max(h-2, 0)
 	var title string
 	var content []string
 	switch {
@@ -509,7 +509,7 @@ func (m *Model) screenBox(tab, w, h int, focused bool) []string {
 		title = tabNames[tab]
 		content = append(content, th.Fg(th.Yellow, true).Render("[UNAVAILABLE] ")+th.Fg(th.Muted, false).Render(pending[tab]))
 		content = append(content, "", th.Fg(th.Muted, true).Render("EVENT LOG"))
-		room := ih - len(content)
+		room := max(ih-len(content), 0)
 		start := max(len(m.log)-room, 0)
 		for _, l := range m.log[start:] {
 			content = append(content, m.logRow(l, false))
@@ -629,7 +629,7 @@ func ago(d time.Duration) string {
 func (m *Model) frameLines(n, w int) []string {
 	th := m.th
 	var out []string
-	start := max(len(m.frames)-n, 0)
+	start := max(len(m.frames)-max(n, 0), 0)
 	for _, f := range m.frames[start:] {
 		arrow, c := "→", th.Magenta
 		if f.Dir == radio.FromRadio {

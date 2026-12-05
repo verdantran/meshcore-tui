@@ -951,7 +951,7 @@ type entrance struct {
 // from the right first if it's new.
 func (m *Model) arriving(row string, w int, a entrance) string {
 	th := m.th
-	if !m.level.Allows(motion.Flash) || !motion.Running(a.at, arriveRowDur, m.now) {
+	if w <= 0 || !m.level.Allows(motion.Flash) || !motion.Running(a.at, arriveRowDur, m.now) {
 		return row
 	}
 	p := motion.Progress(a.at, arriveRowDur, m.now)

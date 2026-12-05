@@ -590,8 +590,12 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 		{`INSERT INTO sig_bindings (key, radio, ts, seen) VALUES (?, ?, ?, ?)
 			ON CONFLICT (key, radio) DO UPDATE SET ts = max(ts, excluded.ts), seen = excluded.seen`,
 			[]any{k.Key[:], k.Radio[:], k.TS, at.UnixMilli()}},
+		{`INSERT INTO sig_v2_radios (radio, ts)
+			SELECT radio, ts FROM sig_bindings WHERE key = ? AND radio = ? AND proven = 1
+			ON CONFLICT (radio) DO UPDATE SET ts = max(ts, excluded.ts)`,
+			[]any{k.Key[:], k.Radio[:]}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE key = ?
-			ORDER BY proven DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			ORDER BY proven DESC, (radio IN (SELECT key FROM pins)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{k.Key[:], bindsPerKey}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE radio = ? AND proven = 0
 			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
@@ -634,7 +638,9 @@ func (s *Store) ProveSigKey(key, radio [32]byte) error {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM sig_v2_radios WHERE rowid IN (SELECT rowid FROM sig_v2_radios
-		WHERE radio NOT IN (SELECT key FROM pins) ORDER BY ts DESC, rowid DESC LIMIT -1 OFFSET ?)`, bindsMax); err != nil {
+		WHERE radio NOT IN (SELECT key FROM pins)
+		AND radio NOT IN (SELECT radio FROM sig_bindings WHERE key IN (SELECT key FROM pins))
+		ORDER BY ts DESC, rowid DESC LIMIT -1 OFFSET ?)`, bindsMax); err != nil {
 		return err
 	}
 	return tx.Commit()

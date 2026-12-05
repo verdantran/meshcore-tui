@@ -138,6 +138,11 @@ func (r *Repeater) get(ctx context.Context, key string) string {
 func (r *Repeater) Start(ctx context.Context) {
 	ctx, cancel := context.WithCancel(ctx)
 	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		cancel()
+		return
+	}
 	r.ctx, r.cancel = ctx, cancel
 	r.mu.Unlock()
 	go func() {

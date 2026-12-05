@@ -295,6 +295,16 @@ func TestSignedV2Attacks(t *testing.T) {
 	if !h.m.hasV2(aliceRadio.pub) {
 		t.Error("stolen radio erased its v2 downgrade protection via throwaway key cycling")
 	}
+	// Renewing a proven binding keeps the v2 watermark alive past bindLive from the original proof.
+	h.clk.t = h.clk.t.Add(20 * 24 * time.Hour)
+	h.m.now = h.clk.t
+	h.datagram(idx, aliceKey.binding(aliceRadio, now()))
+	h.clk.t = h.clk.t.Add(15 * 24 * time.Hour) // 35 days since original proof, 15 since renewal
+	h.m.now = h.clk.t
+	h.datagram(idx, aliceKey.revocation(now()))
+	if !h.m.hasV2(aliceRadio.pub) {
+		t.Error("renewed proven binding let the v2 watermark expire after 30 days")
+	}
 	old := now()
 	h.clk.t = h.clk.t.Add(bindLive + time.Hour)
 	h.m.now = h.clk.t

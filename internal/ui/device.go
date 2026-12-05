@@ -505,14 +505,19 @@ func (m *Model) deviceRows() []devRow {
 			apply: func(in string) (devOp, error) {
 				b, err := hex.DecodeString(strings.TrimSpace(in))
 				if err != nil || len(b) != 64 {
+					clear(b)
 					return nil, errors.New("a private key is 128 hex characters")
 				}
 				var k [64]byte
 				copy(k[:], b)
+				clear(b)
 				if k == ([64]byte{}) {
 					return nil, errors.New("a private key can't be all zeros")
 				}
-				return func(ctx context.Context, d radio.Device) error { return d.ImportKey(ctx, k) }, nil
+				return func(ctx context.Context, d radio.Device) error {
+					defer clear(k[:])
+					return d.ImportKey(ctx, k)
+				}, nil
 			}},
 		devRow{id: "reboot", group: "Security", label: "Reboot the radio", value: "", kind: rowAction,
 			press: func(m *Model) tea.Cmd {
@@ -650,7 +655,7 @@ func (m *Model) devicePromptKey(s string) tea.Cmd {
 		if back == devNone {
 			dm.bak = backupState{}
 		}
-		dm.prompt, dm.key, dm.input = back, "", lineEdit{}
+		dm.prompt, dm.key, dm.input, dm.confirm = back, "", lineEdit{}, devConfirmation{}
 		return nil
 	}
 	typing := func() {
@@ -708,7 +713,7 @@ func (m *Model) devicePromptKey(s string) tea.Cmd {
 		c := dm.confirm
 		if c.word == "" {
 			if s != "y" {
-				dm.prompt = c.back
+				dm.prompt, dm.confirm = c.back, devConfirmation{}
 				return nil
 			}
 		} else {
@@ -721,7 +726,7 @@ func (m *Model) devicePromptKey(s string) tea.Cmd {
 				return nil
 			}
 		}
-		dm.prompt = devNone
+		dm.prompt, dm.confirm = devNone, devConfirmation{}
 		if c.after != nil {
 			return c.after(m)
 		}

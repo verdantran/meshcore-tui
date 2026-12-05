@@ -480,11 +480,11 @@ var sparkRunes = []rune("▁▂▃▄▅▆▇█")
 // spark draws the last w values as block heights; the newest point glows briefly when it arrives.
 func (m *Model) spark(vals []float64, w int, at time.Time) string {
 	th := m.th
+	if w <= 0 || len(vals) == 0 {
+		return ""
+	}
 	if len(vals) > w {
 		vals = vals[len(vals)-w:]
-	}
-	if len(vals) == 0 {
-		return ""
 	}
 	lo, hi := vals[0], vals[0]
 	for _, v := range vals {
