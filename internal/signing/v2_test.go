@@ -172,6 +172,31 @@ func TestKeyfileSlots(t *testing.T) {
 	}
 }
 
+func TestKeyfileKDFLimits(t *testing.T) {
+	v := load(t)
+	for _, kdf := range []KDF{
+		{"argon2id", 65536, 0, 1},   // t = 0 panics in argon2
+		{"argon2id", 1 << 21, 3, 1}, // 2 GiB
+		{"argon2id", 65536, 3, 0},
+		{"argon2id", 65536, 11, 1},
+		{"argon2id", 1024, 3, 1},
+	} {
+		k, err := ReadKeyfile(strings.NewReader(string(v.Keyfile)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range k.Slots {
+			if k.Slots[i].Type == "passphrase" {
+				kd := kdf
+				k.Slots[i].KDF = &kd
+			}
+		}
+		if _, err := k.UnlockPassphrase(v.Inputs.Passphrase); err == nil || err == ErrWrongSecret {
+			t.Errorf("%+v: %v, want refused as out of range", kdf, err)
+		}
+	}
+}
+
 // recoveryText writes 32 bytes the way the apps show a recovery code.
 func recoveryText(b []byte) string {
 	const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

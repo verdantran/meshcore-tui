@@ -135,8 +135,10 @@ CREATE TABLE IF NOT EXISTS pins (
 	name TEXT PRIMARY KEY, key BLOB NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS node_status (
 	node BLOB NOT NULL, at INTEGER NOT NULL, room INTEGER NOT NULL, data BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS sig_keys (
-	key BLOB PRIMARY KEY, radio BLOB NOT NULL, ts INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sig_bindings (
+	key BLOB NOT NULL, radio BLOB NOT NULL, ts INTEGER NOT NULL, seen INTEGER NOT NULL, proven INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (key, radio));
+CREATE TABLE IF NOT EXISTS sig_revoked (key BLOB PRIMARY KEY, ts INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS node_status_at ON node_status (node, at);
 `
 
@@ -215,6 +217,9 @@ func migrate(db *sql.DB) error {
 				return err
 			}
 		}
+	}
+	if _, err := db.Exec(`DROP TABLE IF EXISTS sig_keys`); err != nil { // the unreleased first draft of sig_bindings
+		return err
 	}
 	var hexKeys int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('node_status') WHERE name = 'node' AND type = 'TEXT'`).Scan(&hexKeys); err != nil {
@@ -411,49 +416,102 @@ func (s *Store) LastSeen(device string) (time.Time, error) {
 	return time.UnixMilli(at.Int64), nil
 }
 
-// SigKey is a v2 signing key and the radio that vouched for it (SIGNING.md, "Version 2").
+// SigKey is a radio vouching for a v2 signing key (SIGNING.md, "Version 2"). A key may be bound to more than
+// one radio: anyone can bind a copy of a public key to their own radio, but only the key's holder can sign
+// for it, which marks that binding proven.
 type SigKey struct {
 	Key, Radio [32]byte
 	TS         uint32
-	Revoked    bool
+	Seen       time.Time // when the binding was last heard
+	Proven     bool      // a signature by the key, naming this radio, has verified
 }
 
-// SigKeys are the signing keys radios have vouched for, by key.
-func (s *Store) SigKeys() (map[[32]byte]SigKey, error) {
-	rows, err := s.db.Query(`SELECT key, radio, ts, revoked FROM sig_keys`)
+// Most bindings kept per key, and in all. Past either, the oldest unproven ones go: a proven binding can't
+// be pushed out by someone binding copies of the key to radios of their own.
+const (
+	bindsPerKey = 8
+	bindsMax    = 4096
+)
+
+// SigKeys are the signing keys radios have vouched for, and the keys revoked.
+func (s *Store) SigKeys() ([]SigKey, map[[32]byte]bool, error) {
+	rows, err := s.db.Query(`SELECT key, radio, ts, seen, proven FROM sig_bindings`)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
-	out := map[[32]byte]SigKey{}
+	var out []SigKey
 	for rows.Next() {
 		var key, radio []byte
+		var seen int64
 		var k SigKey
-		if err := rows.Scan(&key, &radio, &k.TS, &k.Revoked); err != nil {
-			return nil, err
+		if err := rows.Scan(&key, &radio, &k.TS, &seen, &k.Proven); err != nil {
+			return nil, nil, err
 		}
 		if len(key) != 32 || len(radio) != 32 {
 			continue
 		}
-		k.Key, k.Radio = [32]byte(key), [32]byte(radio)
-		out[k.Key] = k
+		k.Key, k.Radio, k.Seen = [32]byte(key), [32]byte(radio), time.UnixMilli(seen)
+		out = append(out, k)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	revoked := map[[32]byte]bool{}
+	rrows, err := s.db.Query(`SELECT key FROM sig_revoked`)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rrows.Close()
+	for rrows.Next() {
+		var key []byte
+		if err := rrows.Scan(&key); err != nil {
+			return nil, nil, err
+		}
+		if len(key) == 32 {
+			revoked[[32]byte(key)] = true
+		}
+	}
+	return out, revoked, rrows.Err()
 }
 
-// BindSigKey records a radio vouching for a signing key. A newer binding replaces an older one; a revoked key
-// stays revoked.
-func (s *Store) BindSigKey(k SigKey) error {
-	_, err := s.db.Exec(`INSERT INTO sig_keys (key, radio, ts) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET radio = excluded.radio, ts = excluded.ts
-		WHERE excluded.ts > sig_keys.ts AND sig_keys.revoked = 0`, k.Key[:], k.Radio[:], k.TS)
+// BindSigKey records a radio vouching for a signing key, heard at a time.
+func (s *Store) BindSigKey(k SigKey, at time.Time) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO sig_bindings (key, radio, ts, seen) VALUES (?, ?, ?, ?)
+			ON CONFLICT (key, radio) DO UPDATE SET ts = max(ts, excluded.ts), seen = excluded.seen`,
+			[]any{k.Key[:], k.Radio[:], k.TS, at.UnixMilli()}},
+		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE key = ? AND proven = 0
+			ORDER BY seen DESC LIMIT -1 OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_bindings WHERE key = ? AND proven = 1)))`,
+			[]any{k.Key[:], bindsPerKey, k.Key[:]}},
+		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 0
+			ORDER BY seen DESC LIMIT -1 OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_bindings WHERE proven = 1)))`,
+			[]any{bindsMax}},
+	} {
+		if _, err := tx.Exec(q.sql, q.args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// ProveSigKey marks a binding proven: its key has signed a message naming its radio.
+func (s *Store) ProveSigKey(key, radio [32]byte) error {
+	_, err := s.db.Exec(`UPDATE sig_bindings SET proven = 1 WHERE key = ? AND radio = ?`, key[:], radio[:])
 	return err
 }
 
-// RevokeSigKey marks a signing key revoked for good, whether or not its binding has been heard.
+// RevokeSigKey marks a signing key revoked for good.
 func (s *Store) RevokeSigKey(key [32]byte, ts uint32) error {
-	_, err := s.db.Exec(`INSERT INTO sig_keys (key, radio, ts, revoked) VALUES (?, ?, ?, 1)
-		ON CONFLICT (key) DO UPDATE SET revoked = 1`, key[:], make([]byte, 32), ts)
+	_, err := s.db.Exec(`INSERT INTO sig_revoked (key, ts) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`, key[:], ts)
 	return err
 }
 

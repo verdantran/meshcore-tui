@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -17,8 +18,6 @@ import (
 	"github.com/verdantran/meshcore-tui/internal/signing"
 	"github.com/verdantran/meshcore-tui/internal/store"
 )
-
-// v2 (SIGNING.md "Version 2"): the radio vouches for a separate signing key, and posts are signed with that.
 
 func (s signer) binding(radioKey signer, ts uint32) []byte {
 	b := signing.Binding{Key: s.pub, TS: ts}
@@ -91,7 +90,7 @@ func TestSignedV2(t *testing.T) {
 
 	// A forged revocation is ignored; the real one sticks, even against a newer binding.
 	h.datagram(idx, signing.Revocation{Key: zedKey.pub, TS: now()}.Bytes())
-	if h.m.sigKeys()[zedKey.pub].Revoked {
+	if h.m.sigKeys().revoked[zedKey.pub] {
 		t.Fatal("unsigned revocation accepted")
 	}
 	h.datagram(idx, zedKey.revocation(now()))
@@ -153,8 +152,30 @@ func TestSendingSignedV2(t *testing.T) {
 	if m := h.lastMessage(); !bytes.Equal(m.SigKey, pub) {
 		t.Errorf("signed with %x, want the key file's key", m.SigKey)
 	}
-	if k := h.m.sigKeys()[[32]byte(pub)]; k.Radio != h.m.ready.Self.PubKey {
-		t.Errorf("our binding = %+v", k)
+	if !h.m.hasV2(h.m.ready.Self.PubKey) {
+		t.Errorf("our binding isn't kept: %+v", h.m.sigKeys().binds)
+	}
+	if h.m.chats.bindSent[1].Sub(h.clk.t) < bindEvery-time.Minute {
+		t.Errorf("binding marked sent until %v, want a day on", h.m.chats.bindSent[1])
+	}
+
+	// A failed signed message sent again asks for the passphrase and goes with the v2 key, not v1.
+	cur, _ := h.m.selectedConvo()
+	_, send, err := h.m.chat.Compose(cur.Convo, "try again", h.clk.t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed, _, _ := h.m.chat.Result(send, radio.Sent{}, errors.New("no airtime"))
+	failed.Out, failed.Text, failed.Convo = true, "try again", cur.Convo
+	h.m.retry(failed)
+	if h.m.chats.unlock == nil || h.m.chats.unlock.retry == nil {
+		t.Fatalf("retrying on a signed channel with a key file doesn't ask for the passphrase:\n%s", h.screen())
+	}
+	h.keys(v.Inputs.Passphrase)
+	h.key(tea.KeyEnter)
+	h.until("retried v2", func() bool { m := h.lastMessage(); return m.Text == "try again" && m.Sig == store.SigValid })
+	if m := h.lastMessage(); !bytes.Equal(m.SigKey, pub) {
+		t.Errorf("retry signed with %x, want the key file's key", m.SigKey)
 	}
 
 	// Esc at the prompt gives the message back to edit.
@@ -163,5 +184,73 @@ func TestSendingSignedV2(t *testing.T) {
 	h.key(tea.KeyEscape)
 	if h.m.chats.unlock != nil || h.m.chats.input.text != "second" {
 		t.Errorf("esc: unlock=%v input=%q", h.m.chats.unlock, h.m.chats.input.text)
+	}
+}
+
+func TestSignedV2Attacks(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	zedRadio, zedKey, evilRadio, junk := newSigner("zed radio"), newSigner("zed signing key"), newSigner("evil radio"), newSigner("junk")
+	for _, c := range []radio.Contact{{Key: zedRadio.pub, Name: "Zed"}, {Key: evilRadio.pub, Name: "Evil"}} {
+		h.m.contacts.heard = append(h.m.contacts.heard, heardNode{c, h.clk.t})
+	}
+	h.openConvo("#bristol")
+	idx := 1
+	now := func() uint32 { return uint32(h.clk.t.Unix()) }
+	signed := func(text string) store.Sig {
+		h.clk.t = h.clk.t.Add(time.Minute)
+		ts := h.say(idx, "Zed", text)
+		h.datagram(idx, zedKey.datagramV2(zedRadio.pub, "#bristol", ts, text))
+		return h.lastMessage().Sig
+	}
+	h.datagram(idx, zedKey.binding(zedRadio, now()))
+	if s := signed("first"); s != store.SigValid {
+		t.Fatalf("first = %v", s)
+	}
+
+	// Binding a copy of Zed's public key to another radio, now or far ahead, doesn't stop Zed's signatures.
+	h.datagram(idx, zedKey.binding(evilRadio, now()))
+	h.datagram(idx, zedKey.binding(evilRadio, now()+10*365*86400))
+	if s := signed("still mine"); s != store.SigValid {
+		t.Fatalf("after a takeover attempt = %v", s)
+	}
+
+	// Nor do more copies than a key keeps: Zed's binding is proven, so it stays.
+	for i := range 20 {
+		r := newSigner("spam radio " + string(rune('a'+i)))
+		h.m.contacts.heard = append(h.m.contacts.heard, heardNode{radio.Contact{Key: r.pub, Name: "spam"}, h.clk.t})
+		h.datagram(idx, zedKey.binding(r, now()))
+	}
+	if n := len(h.m.sigKeys().binds); n > 8 {
+		t.Errorf("%d bindings kept for one key", n)
+	}
+	if s := signed("after the spam"); s != store.SigValid {
+		t.Fatalf("after binding spam = %v", s)
+	}
+
+	// A message captured and sent again two hours on, to someone who missed it, is a replay.
+	sent := h.clk.t.Add(time.Minute)
+	h.clk.t = sent.Add(2 * time.Hour)
+	h.m.Update(eventMsg{radio.Incoming{At: h.clk.t, SentAt: sent, Channel: true, ChannelIdx: idx, Hops: 1, Text: "Zed: come now"}})
+	h.settle()
+	h.datagram(idx, zedKey.datagramV2(zedRadio.pub, "#bristol", uint32(sent.Unix()), "come now"))
+	if m := h.lastMessage(); m.Text != "come now" || m.Sig != store.SigStale {
+		t.Fatalf("replay = %q %v", m.Text, m.Sig)
+	}
+
+	// A throwaway key revoking itself is ignored.
+	h.datagram(idx, junk.revocation(now()))
+	if h.m.sigKeys().revoked[junk.pub] {
+		t.Error("revocation of a key nobody bound was kept")
+	}
+
+	// A month without hearing the binding, the radio's own signature counts again.
+	if !h.m.hasV2(zedRadio.pub) {
+		t.Fatal("zed's radio should have a live binding")
+	}
+	h.clk.t = h.clk.t.Add(bindLive + time.Hour)
+	h.m.now = h.clk.t
+	if h.m.hasV2(zedRadio.pub) {
+		t.Error("a binding unheard for a month still marks v1 signatures radio-only")
 	}
 }

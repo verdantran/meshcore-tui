@@ -1,9 +1,6 @@
 package signing
 
-// The v2 key file (SIGNING.md, "The key file"): JSON holding a signing key's public half and its 32-byte
-// Ed25519 seed encrypted under one or more slots, each a different secret. It holds only ciphertext, so it
-// can be copied between apps. Here a slot opens with a passphrase or the recovery code. A passkey slot needs
-// a browser, or a FIDO2 key through CTAP2 hmac-secret (HMACSecretSalt).
+// The v2 key file (SIGNING.md, "The key file"): a signing key's seed, encrypted under one or more slots.
 
 import (
 	"crypto/aes"
@@ -25,7 +22,6 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Keyfile is a v2 signing key file.
 type Keyfile struct {
 	V       int    `json:"v"`
 	Pub     string `json:"pub"`
@@ -33,28 +29,40 @@ type Keyfile struct {
 	Slots   []Slot `json:"slots"`
 }
 
-// Slot is one way to open a key file.
 type Slot struct {
 	Type    string `json:"type"` // passkey, passphrase or recovery
 	CredID  string `json:"cred_id,omitempty"`
 	RPID    string `json:"rp_id,omitempty"`
 	PRFSalt string `json:"prf_salt,omitempty"`
-	KDF     *struct {
-		Alg string `json:"alg"`
-		M   uint32 `json:"m"`
-		T   uint32 `json:"t"`
-		P   uint8  `json:"p"`
-	} `json:"kdf,omitempty"`
+	KDF     *KDF   `json:"kdf,omitempty"`
 	KDFSalt string `json:"kdf_salt,omitempty"`
 	Salt    string `json:"salt"`
 	Nonce   string `json:"nonce"`
 	CT      string `json:"ct"`
 }
 
+type KDF struct {
+	Alg string `json:"alg"`
+	M   uint32 `json:"m"` // KiB
+	T   uint32 `json:"t"`
+	P   uint8  `json:"p"`
+}
+
+// The limits SIGNING.md sets, so a hostile key file can't crash the unlock (t = 0 panics in argon2) or ask
+// for gigabytes.
+const (
+	kdfMinM, kdfMaxM = 8 * 1024, 256 * 1024
+	kdfMaxT          = 10
+	kdfMaxP          = 4
+)
+
+func (k *KDF) inRange() bool {
+	return k.M >= kdfMinM && k.M <= kdfMaxM && k.T >= 1 && k.T <= kdfMaxT && k.P >= 1 && k.P <= kdfMaxP && k.M >= 8*uint32(k.P)
+}
+
 // ErrWrongSecret is a passphrase or recovery code that doesn't open the key file.
 var ErrWrongSecret = errors.New("wrong passphrase or recovery code")
 
-// LoadKeyfile reads and checks a key file.
 func LoadKeyfile(path string) (Keyfile, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -64,7 +72,6 @@ func LoadKeyfile(path string) (Keyfile, error) {
 	return ReadKeyfile(io.LimitReader(f, 1<<16))
 }
 
-// ReadKeyfile parses and checks a key file.
 func ReadKeyfile(r io.Reader) (Keyfile, error) {
 	var k Keyfile
 	if err := json.NewDecoder(r).Decode(&k); err != nil {
@@ -82,7 +89,6 @@ func ReadKeyfile(r io.Reader) (Keyfile, error) {
 	return k, nil
 }
 
-// PublicKey is the signing key's public half.
 func (k Keyfile) PublicKey() [32]byte {
 	var p [32]byte
 	b, _ := hex.DecodeString(k.Pub)
@@ -90,7 +96,6 @@ func (k Keyfile) PublicKey() [32]byte {
 	return p
 }
 
-// Has reports whether the key file has a slot of a type.
 func (k Keyfile) Has(typ string) bool {
 	for _, s := range k.Slots {
 		if s.Type == typ {
@@ -100,7 +105,7 @@ func (k Keyfile) Has(typ string) bool {
 	return false
 }
 
-// UnlockPassphrase opens the key file's passphrase slot. The seed it returns should be wiped (Wipe) once used.
+// UnlockPassphrase opens the passphrase slot. Wipe the key once used.
 func (k Keyfile) UnlockPassphrase(passphrase string) (ed25519.PrivateKey, error) {
 	for _, s := range k.Slots {
 		if s.Type != "passphrase" || s.KDF == nil || s.KDF.Alg != "argon2id" {
@@ -110,7 +115,7 @@ func (k Keyfile) UnlockPassphrase(passphrase string) (ed25519.PrivateKey, error)
 		if err != nil {
 			return nil, err
 		}
-		if s.KDF.M > 1<<21 || s.KDF.T > 64 || s.KDF.P == 0 { // refuse a file that would take minutes or gigabytes
+		if !s.KDF.inRange() {
 			return nil, errors.New("signing key file: passphrase settings out of range")
 		}
 		ikm := argon2.IDKey([]byte(norm.NFKC.String(passphrase)), salt, s.KDF.T, s.KDF.M, s.KDF.P, 32)
@@ -119,7 +124,6 @@ func (k Keyfile) UnlockPassphrase(passphrase string) (ed25519.PrivateKey, error)
 	return nil, errors.New("this key file has no passphrase: add one in the app that made it")
 }
 
-// UnlockRecovery opens the recovery slot with the recovery code, as shown when the key was made.
 func (k Keyfile) UnlockRecovery(code string) (ed25519.PrivateKey, error) {
 	ikm, err := RecoveryBytes(code)
 	if err != nil {
@@ -133,8 +137,7 @@ func (k Keyfile) UnlockRecovery(code string) (ed25519.PrivateKey, error) {
 	return nil, errors.New("this key file has no recovery slot")
 }
 
-// UnlockPRF opens a passkey slot with the 32 bytes its authenticator returned (WebAuthn PRF, or CTAP2
-// hmac-secret over HMACSecretSalt).
+// UnlockPRF opens a passkey slot with its authenticator's 32-byte WebAuthn PRF (or CTAP2 hmac-secret) output.
 func (k Keyfile) UnlockPRF(s Slot, prf []byte) (ed25519.PrivateKey, error) {
 	if s.Type != "passkey" || len(prf) != 32 {
 		return nil, errors.New("not a passkey slot, or not a 32-byte secret")
@@ -142,8 +145,7 @@ func (k Keyfile) UnlockPRF(s Slot, prf []byte) (ed25519.PrivateKey, error) {
 	return k.open(s, prf)
 }
 
-// HMACSecretSalt is the CTAP2 hmac-secret salt that gives the same secret as a browser's WebAuthn PRF for a
-// passkey slot, for opening one with a FIDO2 key outside a browser.
+// HMACSecretSalt is the CTAP2 hmac-secret salt that gives a passkey slot's WebAuthn PRF output without a browser.
 func HMACSecretSalt(s Slot) ([32]byte, error) {
 	salt, err := unb64(s.PRFSalt)
 	if err != nil {
@@ -182,14 +184,13 @@ func (k Keyfile) open(s Slot, ikm []byte) (ed25519.PrivateKey, error) {
 	return priv, nil
 }
 
-// Wipe zeroes a key once it's been used.
 func Wipe(b []byte) {
 	for i := range b {
 		b[i] = 0
 	}
 }
 
-// RecoveryBytes reads a recovery code: 32 bytes as base32 groups (ABCDEFGHJKLMNPQRSTUVWXYZ23456789).
+// RecoveryBytes reads a recovery code: 32 bytes in base32 (ABCDEFGHJKLMNPQRSTUVWXYZ23456789).
 func RecoveryBytes(code string) ([]byte, error) {
 	const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	var bits strings.Builder

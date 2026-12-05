@@ -56,12 +56,12 @@ type chatsModel struct {
 
 	heard []heardMessage // message packets heard lately, for giving messages their paths
 
-	sigs     []pendingSig              // signatures waiting for their message
-	sigKeys  map[[32]byte]store.SigKey // v2 signing keys radios have vouched for; nil until first wanted
-	unlock   *unlocking                // asking for the signing key's passphrase before a signed send
-	bindSent map[int]time.Time         // when our binding last went out on each channel
-	signFlip bool                      // ctrl+s: sign, or don't, against the channel's setting, for this message
-	pins     map[string]store.Pin      // keys names are trusted to sign with; nil until read
+	sigs     []pendingSig         // signatures waiting for their message
+	sigKeys  *sigKeyState         // v2 bindings and revocations; nil until first wanted
+	unlock   *unlocking           // asking for the signing key's passphrase before a signed send
+	bindSent map[int]time.Time    // when our binding last went out on each channel
+	signFlip bool                 // ctrl+s: sign, or don't, against the channel's setting, for this message
+	pins     map[string]store.Pin // keys names are trusted to sign with; nil until read
 	pinsRev  int
 	names    nameIndex
 
@@ -348,7 +348,7 @@ func (m *Model) composeSend() tea.Cmd {
 	}
 	if sign && m.keyfilePath() != "" && strings.TrimSpace(m.chats.input.text) != "" {
 		m.chats.unlock = &unlocking{text: m.chats.input.text, convo: cur.Convo}
-		return nil // the passphrase first; the message is composed once the key opens
+		return nil
 	}
 	_, send, err := m.chat.Compose(cur.Convo, m.chats.input.text, m.now)
 	if err != nil {
@@ -369,6 +369,12 @@ func (m *Model) retry(msg store.Message) tea.Cmd {
 	if !ok || m.chat == nil {
 		return nil
 	}
+	signed := cur.Kind == chat.KindChannel && m.signedChannel(cur.Convo) && m.canSign() == nil
+	if signed && m.keyfilePath() != "" {
+		m.chats.unlock = &unlocking{convo: cur.Convo, retry: &msg}
+		m.chats.reading = false
+		return nil
+	}
 	_, send, err := m.chat.Retry(msg, m.now)
 	if err != nil {
 		m.fail("RETRY  " + err.Error())
@@ -378,7 +384,7 @@ func (m *Model) retry(msg store.Message) tea.Cmd {
 	m.chats.reading, m.chats.scroll = false, 0
 	m.refreshChats()
 	m.addLog(m.now, "RETRYING  "+cur.Title, radio.ToneInfo)
-	if cur.Kind == chat.KindChannel && m.signedChannel(cur.Convo) && m.canSign() == nil {
+	if signed {
 		return m.signedSendCmd(send, cur.Title)
 	}
 	return m.sendCmd(send)

@@ -71,4 +71,13 @@ Checking version 2 needs nothing set up. On the air:
 | `MCB` | 103 | `MCB`, the signing key, a timestamp, and the radio's signature: the radio vouching for the key |
 | `MCR` | 103 | `MCR`, the signing key, a timestamp, and the key's own signature: a revocation |
 
+How bindings and revocations are kept:
+
+- A key can be bound to more than one radio, since anyone can bind a copy of a public key to their own radio. That gets them nothing: each signature names its radio, and only the key's holder can sign. A binding becomes *proven* once a signature by the key, naming that radio, checks out. At most 8 bindings are kept per key, and 4096 in all; past that, the oldest unproven ones go first, so copies can't push out a proven one.
+- A binding or revocation dated more than an hour ahead is ignored.
+- A revocation counts only for a key that's bound or pinned, so throwaway keys revoking themselves can't fill the database.
+- Version 2 signatures have the same 15-minute window as version 1, and a signature that has already vouched for one message is a replay on any other.
+- A radio's binding stops marking its version 1 signatures `radio-only` once it hasn't been heard for 30 days. To go back to version 1 sooner, revoke the key in meshcore-companion.
+- If the binding doesn't go out, the next signed message tries again two minutes later, not a day later.
+
 Pin the signing key, not the radio's: `K` on a version 2 message does that. Someone with your radio can bind a key of their own, but everyone who pinned yours then sees `⚠ not Bob's key`. The key file's format, and test vectors every implementation must reproduce, are in meshcore-companion's SIGNING.md.

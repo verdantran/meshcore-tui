@@ -314,10 +314,10 @@ func (s *Service) SetSig(id int64, sig store.Sig, key []byte) error {
 
 func (s *Service) Pins() (map[string]store.Pin, error) { return s.store.Pins() }
 
-// SigKeys, BindSigKey and RevokeSigKey keep the v2 signing keys radios have vouched for.
-func (s *Service) SigKeys() (map[[32]byte]store.SigKey, error) { return s.store.SigKeys() }
-func (s *Service) BindSigKey(k store.SigKey) error             { return s.store.BindSigKey(k) }
-func (s *Service) RevokeSigKey(key [32]byte, ts uint32) error  { return s.store.RevokeSigKey(key, ts) }
+func (s *Service) SigKeys() ([]store.SigKey, map[[32]byte]bool, error) { return s.store.SigKeys() }
+func (s *Service) BindSigKey(k store.SigKey, at time.Time) error       { return s.store.BindSigKey(k, at) }
+func (s *Service) ProveSigKey(key, radio [32]byte) error               { return s.store.ProveSigKey(key, radio) }
+func (s *Service) RevokeSigKey(key [32]byte, ts uint32) error          { return s.store.RevokeSigKey(key, ts) }
 
 func (s *Service) Pin(name string, key [32]byte, at time.Time) error {
 	return s.store.SetPin(name, key, at)
