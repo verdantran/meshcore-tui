@@ -1,5 +1,5 @@
-# The console commands of companion firmware v1.18.0, from its source: the companion's own, the radio settings
-# every firmware shares, and the FEM gain that boards with a front-end module add.
+# The console commands of companion firmware v1.19.0, from its source: the companion's own, the radio and GPS
+# commands every firmware shares, and the FEM gain that boards with a front-end module add.
 #
 # words: what's typed; args: what follows, as shown; values: what the argument can be, when it's a short list.
 
@@ -195,6 +195,40 @@ help = "The Bluetooth pairing PIN; anything paired will need to pair again."
 
 [[command]]
 group = "This radio"
+words = "get ble.name"
+help = "The Bluetooth name; Meshcore- and the radio's name unless set."
+
+[[command]]
+group = "This radio"
+words = "set ble.name"
+args = "[<name>]"
+help = "The Bluetooth name; leave it empty for the default. Takes effect after a reboot."
+
+[[command]]
+group = "This radio"
+words = "get buzzer"
+help = "Whether the buzzer is on, on boards with one."
+
+[[command]]
+group = "This radio"
+words = "set buzzer"
+args = "on|off"
+values = ["on", "off"]
+help = "The buzzer, the same as its toggle on the radio's screen."
+
+[[command]]
+group = "This radio"
+words = "get adc.multiplier"
+help = "The battery reading multiplier."
+
+[[command]]
+group = "This radio"
+words = "set adc.multiplier"
+args = "<0–10>"
+help = "Calibrates the battery reading; 0 uses the board's own."
+
+[[command]]
+group = "This radio"
 words = "get tz.offset"
 help = "The time zone offset, for boards with a screen."
 
@@ -218,6 +252,123 @@ help = "Switches the radio off; someone has to switch it back on."
 group = "This radio"
 words = "shutdown"
 help = "The same as poweroff."
+
+[[command]]
+group = "Screen"
+words = "get ui.show_clock"
+help = "Whether the screen shows the clock. Screen settings only answer on boards with a screen."
+
+[[command]]
+group = "Screen"
+words = "set ui.show_clock"
+args = "0|1"
+values = ["0", "1"]
+help = "Whether the screen shows the clock."
+
+[[command]]
+group = "Screen"
+words = "get ui.auto_off_delay"
+help = "Seconds before the screen turns off; 0 keeps it on."
+
+[[command]]
+group = "Screen"
+words = "set ui.auto_off_delay"
+args = "<seconds>"
+help = "Seconds before the screen turns off; 0 keeps it on."
+
+[[command]]
+group = "Screen"
+words = "get ui.auto_off_blank"
+help = "Whether an e-ink screen is cleared when it turns off, rather than left showing its last page."
+
+[[command]]
+group = "Screen"
+words = "set ui.auto_off_blank"
+args = "0|1"
+values = ["0", "1"]
+help = "Whether an e-ink screen is cleared when it turns off, rather than left showing its last page."
+
+[[command]]
+group = "Screen"
+words = "get ui.auto_off_keep_msgs"
+help = "With auto_off_blank on, leaves a message preview showing instead of clearing it."
+
+[[command]]
+group = "Screen"
+words = "set ui.auto_off_keep_msgs"
+args = "0|1"
+values = ["0", "1"]
+help = "With auto_off_blank on, leaves a message preview showing instead of clearing it."
+
+[[command]]
+group = "Screen"
+words = "get ui.backlight_delay"
+help = "Seconds before the backlight goes off: 0 lights it only from its button, -1 keeps it on, -2 keeps it off."
+
+[[command]]
+group = "Screen"
+words = "set ui.backlight_delay"
+args = "<seconds>"
+help = "Seconds before the backlight goes off: 0 lights it only from its button, -1 keeps it on, -2 keeps it off."
+
+[[command]]
+group = "Screen"
+words = "get ui.backlight_on_keys"
+help = "Whether a key press lights the backlight."
+
+[[command]]
+group = "Screen"
+words = "set ui.backlight_on_keys"
+args = "0|1"
+values = ["0", "1"]
+help = "Whether a key press lights the backlight."
+
+[[command]]
+group = "Screen"
+words = "get ui.backlight_on_msgs"
+help = "Whether a new message lights the backlight."
+
+[[command]]
+group = "Screen"
+words = "set ui.backlight_on_msgs"
+args = "0|1"
+values = ["0", "1"]
+help = "Whether a new message lights the backlight."
+
+[[command]]
+group = "Screen"
+words = "get ui.max_partial"
+help = "Partial e-ink refreshes before a full one, which clears tearing; 0 always refreshes fully."
+
+[[command]]
+group = "Screen"
+words = "set ui.max_partial"
+args = "<n>"
+help = "Partial e-ink refreshes before a full one, which clears tearing; 0 always refreshes fully."
+
+[[command]]
+group = "Screen"
+words = "get ui.nd_name"
+help = "Whether node discovery shows names (1) or key prefixes (0)."
+
+[[command]]
+group = "Screen"
+words = "set ui.nd_name"
+args = "0|1"
+values = ["0", "1"]
+help = "Whether node discovery shows names (1) or key prefixes (0)."
+
+[[command]]
+group = "Screen"
+words = "get ui.gps_action"
+help = "What the GPS key does: toggle turns the GPS on and off, once gets one fix."
+
+[[command]]
+group = "Screen"
+words = "set ui.gps_action"
+args = "toggle|once"
+values = ["toggle", "once"]
+help = "What the GPS key does: toggle turns the GPS on and off, once gets one fix."
 
 [[command]]
 group = "WiFi"
@@ -267,3 +418,75 @@ help = "Whether it's connected."
 group = "WiFi"
 words = "get wifi.ip"
 help = "Its address on the network."
+
+[[command]]
+group = "GPS"
+words = "gps"
+help = "GPS status: on or off, whether it's searching, the last fix and its age, and how often it looks."
+
+[[command]]
+group = "GPS"
+words = "gps on"
+help = "Turns the GPS on."
+
+[[command]]
+group = "GPS"
+words = "gps off"
+help = "Turns the GPS off."
+
+[[command]]
+group = "GPS"
+words = "gps once"
+args = "[-s]"
+values = ["-s"]
+help = "Gets one fix now, switching the GPS on until it has one; -s also sets the clock from it."
+
+[[command]]
+group = "GPS"
+words = "gps period"
+args = "[<0|period>]"
+help = "How often it looks for a fix: 0 tracks all the time, or a period such as 30m, 2h or 1d. Setting one turns the GPS on."
+
+[[command]]
+group = "GPS"
+words = "gps firstfix"
+args = "[<0|time>]"
+help = "How long it keeps trying for its first fix after starting, up to 1d; 0 is no limit."
+
+[[command]]
+group = "GPS"
+words = "gps fix"
+help = "The last fix: position, satellites and how long ago."
+
+[[command]]
+group = "GPS"
+words = "gps fix_stats"
+help = "Time to a first fix, the last and the longest, and how many starts in a row found one or didn't."
+
+[[command]]
+group = "GPS"
+words = "gps sync"
+help = "Sets the clock from the GPS."
+
+[[command]]
+group = "GPS"
+words = "gps diag"
+help = "GPS diagnostics."
+
+[[command]]
+group = "GPS"
+words = "gps guard"
+args = "[on|off|accept]"
+values = ["on", "off", "accept"]
+help = "The anti-spoofing guard, on firmware built with it: its status, on or off, or accept to take the GPS time after a clock alert."
+
+[[command]]
+group = "GPS"
+words = "gps fence"
+args = "[<metres>]"
+help = "How far from the set lat and lon a fix may be before the guard rejects it, in metres; 0 turns the fence off."
+
+[[command]]
+group = "GPS"
+words = "gps ref"
+help = "The position the guard checks fixes against, which follows lat and lon."

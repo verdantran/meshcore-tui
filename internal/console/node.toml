@@ -1,4 +1,4 @@
-# The console commands of repeater and room server firmware v1.18.0 that aren't a setting; the settings
+# The console commands of repeater and room server firmware v1.19.0 that aren't a setting; the settings
 # themselves, `get <key>` and `set <key> <value>`, come from internal/admin/settings.toml.
 #
 # words: what's typed; args: what follows, as shown; values: what the argument can be, when it's a short list.
@@ -268,7 +268,7 @@ help = "Packets sent and received."
 [[command]]
 group = "GPS and sensors"
 words = "gps"
-help = "GPS status, on boards with GPS."
+help = "GPS status: on or off, whether it's searching, the last fix and its age, and how often it looks."
 
 [[command]]
 group = "GPS and sensors"
@@ -279,6 +279,35 @@ help = "Turns the GPS on."
 group = "GPS and sensors"
 words = "gps off"
 help = "Turns the GPS off."
+
+[[command]]
+group = "GPS and sensors"
+words = "gps once"
+args = "[-s]"
+values = ["-s"]
+help = "Gets one fix now, switching the GPS on until it has one; -s also sets the clock from it."
+
+[[command]]
+group = "GPS and sensors"
+words = "gps period"
+args = "[<0|period>]"
+help = "How often it looks for a fix: 0 tracks all the time, or a period such as 30m, 2h or 1d. Setting one turns the GPS on."
+
+[[command]]
+group = "GPS and sensors"
+words = "gps firstfix"
+args = "[<0|time>]"
+help = "How long it keeps trying for its first fix after starting, up to 1d; 0 is no limit."
+
+[[command]]
+group = "GPS and sensors"
+words = "gps fix"
+help = "The last fix: position, satellites and how long ago."
+
+[[command]]
+group = "GPS and sensors"
+words = "gps fix_stats"
+help = "Time to a first fix, the last and the longest, and how many starts in a row found one or didn't."
 
 [[command]]
 group = "GPS and sensors"
@@ -295,12 +324,30 @@ group = "GPS and sensors"
 words = "gps advert"
 args = "[none|share|prefs]"
 values = ["none", "share", "prefs"]
-help = "Whether adverts carry the GPS location."
+help = "Whether adverts carry a location; the same as the advert.loc setting."
 
 [[command]]
 group = "GPS and sensors"
 words = "gps diag"
 help = "GPS diagnostics."
+
+[[command]]
+group = "GPS and sensors"
+words = "gps guard"
+args = "[on|off|accept]"
+values = ["on", "off", "accept"]
+help = "The anti-spoofing guard, on firmware built with it: its status, on or off, or accept to take the GPS time after a clock alert."
+
+[[command]]
+group = "GPS and sensors"
+words = "gps fence"
+args = "[<metres>]"
+help = "How far from the set lat and lon a fix may be before the guard rejects it, in metres; 0 turns the fence off."
+
+[[command]]
+group = "GPS and sensors"
+words = "gps ref"
+help = "The position the guard checks fixes against, which follows lat and lon."
 
 [[command]]
 group = "GPS and sensors"
