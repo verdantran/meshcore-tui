@@ -117,8 +117,10 @@ func (s *systemAdapter) scan(ctx context.Context, found func(BLEDevice)) error {
 	s.scanMu.Lock()
 	defer s.scanMu.Unlock()
 	done := make(chan struct{})
-	defer close(done)
+	stopped := make(chan struct{})
+	defer func() { close(done); <-stopped }()
 	go func() {
+		defer close(stopped)
 		select {
 		case <-ctx.Done():
 		case <-done:

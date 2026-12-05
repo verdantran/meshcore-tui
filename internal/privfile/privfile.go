@@ -47,9 +47,9 @@ func WriteWith(path string, write func(io.Writer) error) error {
 	return err
 }
 
-// Read reads a private file from a folder no one else can change, and makes it 0600 if an older
-// version, or someone's umask, left it readable by others.
-func Read(path string) ([]byte, error) {
+// Open opens a private regular file in a folder no one else can change, without following symlinks or
+// blocking on FIFOs, and tightens its permissions to 0600 if needed.
+func Open(path string) (*os.File, error) {
 	if err := folder(filepath.Dir(path)); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, &os.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
@@ -60,17 +60,30 @@ func Read(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
+		f.Close()
 		return nil, err
 	}
 	if !fi.Mode().IsRegular() {
+		f.Close()
 		return nil, fmt.Errorf("%s isn't a regular file", path)
 	}
 	if err := own(path, f); err != nil {
+		f.Close()
 		return nil, err
 	}
+	return f, nil
+}
+
+// Read reads a private file from a folder no one else can change, and makes it 0600 if an older
+// version, or someone's umask, left it readable by others.
+func Read(path string) ([]byte, error) {
+	f, err := Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxRead+1))
 	if err != nil {
 		return nil, err

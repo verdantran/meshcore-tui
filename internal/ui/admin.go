@@ -1193,7 +1193,12 @@ func (m *Model) adminPromptKey(s string) tea.Cmd {
 			typing()
 			return nil
 		}
-		st := m.settingRows(sess)[a.setSel]
+		rows := m.settingRows(sess)
+		if len(rows) == 0 {
+			a.prompt = noPrompt
+			return nil
+		}
+		st := rows[min(max(a.setSel, 0), len(rows)-1)]
 		if m.stage(ct, st, strings.TrimSpace(a.input.text)) {
 			a.prompt = noPrompt
 		}
@@ -1208,7 +1213,10 @@ func (m *Model) adminPromptKey(s string) tea.Cmd {
 			m.fail("REGIONS  a region name is one word")
 			return nil
 		}
-		parent := sess.Regions[a.regSel].Name
+		if len(sess.Regions) == 0 {
+			return nil
+		}
+		parent := sess.Regions[min(max(a.regSel, 0), len(sess.Regions)-1)].Name
 		cmd := "region put " + name
 		if parent != "*" {
 			cmd += " " + parent

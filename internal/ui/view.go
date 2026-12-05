@@ -118,11 +118,8 @@ func plainFrame(frame string) bool {
 				return false
 			}
 			j := i + 2
-			for j < len(frame) && frame[j] >= 0x30 && frame[j] <= 0x3f {
-				j++ // CSI parameter bytes
-			}
-			for j < len(frame) && frame[j] >= 0x20 && frame[j] <= 0x2f {
-				j++ // CSI intermediate bytes
+			for j < len(frame) && frame[j] >= 0x30 && frame[j] <= 0x3b {
+				j++ // SGR parameter bytes only (0-9:;) — reject private prefixes (< = > ?) and intermediates
 			}
 			if j >= len(frame) || frame[j] != 'm' {
 				return false

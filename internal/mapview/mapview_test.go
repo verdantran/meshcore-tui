@@ -581,8 +581,8 @@ func TestMVTRejectsZeroExtentAndHighTags(t *testing.T) {
 		3 << 3, 1, // type = Point
 	}
 	layer := append([]byte{
-		1<<3 | 2, 4, 'r', 'o', 'a', 'd',
-		3<<3 | 2, 1, 'k', // keys = ["k"]
+		1<<3 | 2, 14, 't', 'r', 'a', 'n', 's', 'p', 'o', 'r', 't', 'a', 't', 'i', 'o', 'n',
+		3<<3 | 2, 5, 'c', 'l', 'a', 's', 's', // keys = ["class"]
 		4<<3 | 2, 3, 1<<3 | 2, 1, 'v', // values = ["v"]
 		2<<3 | 2, byte(len(feat)),
 	}, feat...)

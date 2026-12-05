@@ -165,13 +165,13 @@ func plyOf(fen string) int {
 	if len(f) < 6 {
 		return 0
 	}
-	n, err := strconv.Atoi(f[5])
-	if err != nil || n < 1 || n > 9999 {
-		return 0
-	}
-	ply := (n - 1) * 2
+	turn := 0
 	if f[1] == "b" {
-		ply++
+		turn = 1
 	}
-	return ply
+	n, err := strconv.Atoi(f[5])
+	if err != nil || n < 1 || n > 999 {
+		return turn
+	}
+	return (n-1)*2 + turn
 }

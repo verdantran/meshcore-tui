@@ -60,6 +60,9 @@ func (m *Model) toastSliding() bool {
 func (m *Model) overlayToasts(lines []string) {
 	th, now := m.th, m.now
 	tw := min(max(m.w/3, 30), 46, m.w-4)
+	if tw < 12 {
+		return
+	}
 	right, row := m.w-2, 3 // inside the pane's border, and below its top edge
 	for i := len(m.toasts) - 1; i >= 0; i-- {
 		t := m.toasts[i]

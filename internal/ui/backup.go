@@ -456,6 +456,9 @@ func (m *Model) applyRestore() tea.Cmd {
 		if chosen[backup.PartKey] {
 			k, _ := b.Key()
 			err := d.ImportKey(ctx, k)
+			for i := range k {
+				k[i] = 0
+			}
 			step("private key", err)
 			msg.key = err == nil
 		}
@@ -468,6 +471,7 @@ func (m *Model) backupMsg(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case backupDoneMsg:
 		delete(dm.busy, "backup")
+		dm.bak = backupState{}
 		if msg.err != nil {
 			dm.failedAt["backup"] = m.now
 			m.fail("BACKUP  " + radio.Explain(msg.err))
@@ -484,6 +488,7 @@ func (m *Model) backupMsg(msg tea.Msg) tea.Cmd {
 		}
 	case restoredMsg:
 		delete(dm.busy, "restore")
+		dm.bak = backupState{}
 		if msg.key {
 			m.expectNewKey()
 		}
@@ -569,7 +574,7 @@ func (m *Model) backupLines(w int) []string {
 	th, b := m.th, &m.device.bak
 	title := "BACK UP THIS RADIO"
 	if b.restoring {
-		title = "RESTORE " + strings.ToUpper(filepath.Base(b.path))
+		title = "RESTORE " + strings.ToUpper(untrusted.Line(filepath.Base(b.path)))
 	}
 	out := []string{th.Fg(th.Muted, true).Render(title) + th.Fg(th.Dim, false).Render("  ·  ↑↓ choose · space tick · a all · enter go ahead · esc cancel"), ""}
 	if b.restoring {

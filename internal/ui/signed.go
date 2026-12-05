@@ -150,7 +150,8 @@ type signedSentMsg struct {
 	send    chat.Send
 	signErr error
 	key     []byte // the radio's, or a v2 signing key
-	bound   bool   // our binding went out first
+	sig     [64]byte
+	bound   bool // our binding went out first
 }
 
 // unlocking is the composer asking for the signing key's passphrase.
@@ -274,7 +275,7 @@ func (m *Model) signedSendV2Cmd(s chat.Send, channel string, priv ed25519.Privat
 		d := signing.DatagramV2{TS: ts, KeyID: [8]byte(pub[:8])}
 		copy(d.Sig[:], ed25519.Sign(priv, signing.CanonicalV2(self, channel, ts, s.Text)))
 		err = signer.SendChannelData(ctx, s.Idx, signing.DataType, d.Bytes())
-		return signedSentMsg{send: s, signErr: err, key: pub[:], bound: bind}
+		return signedSentMsg{send: s, signErr: err, key: pub[:], sig: d.Sig, bound: bind}
 	}
 }
 
@@ -292,7 +293,7 @@ func (m *Model) signedSendCmd(s chat.Send, channel string) tea.Cmd {
 		if err == nil {
 			err = signer.SendChannelData(ctx, s.Idx, signing.DataType, signing.Datagram{TS: ts, Sig: sig, KeyID: [8]byte(m.ready.Self.PubKey[:8])}.Bytes())
 		}
-		return signedSentMsg{send: s, signErr: err, key: m.ready.Self.PubKey[:]}
+		return signedSentMsg{send: s, signErr: err, key: m.ready.Self.PubKey[:], sig: sig}
 	}
 }
 
@@ -307,6 +308,12 @@ func (m *Model) signedSent(r signedSentMsg) tea.Cmd {
 	}
 	if err := m.chat.SetSig(r.send.ID, store.SigValid, r.key); err != nil {
 		m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
+	}
+	if r.sig != ([64]byte{}) {
+		if m.chats.usedSigs == nil {
+			m.chats.usedSigs = map[[64]byte]usedSig{}
+		}
+		m.chats.usedSigs[r.sig] = usedSig{idx: r.send.Idx, id: r.send.ID, at: m.now}
 	}
 	m.chatsChanged(sendConvo(r.send))
 	return cmd
@@ -720,20 +727,32 @@ func (m *Model) namesake(name string, key []byte) string { return m.judge().name
 // namesake is the name of a contact or heard node that reads like name but has another key, contacts first.
 func (j judge) namesake(name string, key []byte) string {
 	ix := j.ix
+	var k32 [32]byte
+	have32 := len(key) == 32
+	if have32 {
+		copy(k32[:], key)
+	}
 	for _, c := range ix.named[ix.skeleton(name)] {
-		if !bytes.Equal(c.Key[:], key) {
-			return c.Name
+		if bytes.Equal(c.Key[:], key) {
+			continue
 		}
+		if have32 && ix.bound[v2Pair{k32, c.Key}] {
+			continue // key is an active v2 signing key bound to this contact's radio
+		}
+		return c.Name
 	}
 	return ""
 }
 
+type v2Pair struct{ sig, radio [32]byte }
+
 // nameIndex is what the look-alike checks compare with, worked out when contacts, heard nodes or pins
 // change rather than for every message drawn.
 type nameIndex struct {
-	rev    [4]int
+	rev    [5]int
 	named  map[string][]radio.Contact // contacts, then heard nodes, by skeleton
 	owner  map[[32]byte]string        // whose each key is, contacts first
+	bound  map[v2Pair]bool            // active v2 signing key -> radio bindings
 	pinned map[string][]string        // pinned names by skeleton
 	shared map[[4]byte]int            // how many known keys start with each 4 bytes
 
@@ -769,7 +788,8 @@ func (ix *nameIndex) canonical(name string) string {
 func (m *Model) names() *nameIndex {
 	ix := &m.chats.names
 	pins := m.pins()
-	rev := [4]int{-1, m.contacts.heardRev, len(m.contacts.heard), m.chats.pinsRev}
+	ks := m.sigKeys()
+	rev := [5]int{-1, m.contacts.heardRev, len(m.contacts.heard), m.chats.pinsRev, len(ks.binds)}
 	if m.chat != nil {
 		rev[0] = m.chat.Rev()
 	}
@@ -779,7 +799,7 @@ func (m *Model) names() *nameIndex {
 		return ix
 	}
 	ix.rev = rev
-	ix.named, ix.owner, ix.pinned, ix.shared = map[string][]radio.Contact{}, map[[32]byte]string{}, map[string][]string{}, map[[4]byte]int{}
+	ix.named, ix.owner, ix.bound, ix.pinned, ix.shared = map[string][]radio.Contact{}, map[[32]byte]string{}, map[v2Pair]bool{}, map[string][]string{}, map[[4]byte]int{}
 	var nodes []radio.Contact
 	if m.chat != nil {
 		nodes = m.chat.Contacts()
@@ -803,6 +823,17 @@ func (m *Model) names() *nameIndex {
 			ix.owner[p.Key] = n
 		}
 		keys[p.Key] = true
+	}
+	for _, k := range ks.binds {
+		if ks.revoked[k.Key] {
+			continue
+		}
+		ix.bound[v2Pair{k.Key, k.Radio}] = true
+		if owner := ix.owner[k.Radio]; owner != "" {
+			if _, ok := ix.owner[k.Key]; !ok {
+				ix.owner[k.Key] = owner
+			}
+		}
 	}
 	for k := range keys {
 		ix.shared[[4]byte(k[:4])]++

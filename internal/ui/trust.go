@@ -31,6 +31,7 @@ const (
 const checkDomain = "meshcore-tui radio check v1 "
 
 type radioCheckedMsg struct {
+	gen  int
 	key  [32]byte
 	data []byte
 	sig  [64]byte
@@ -39,13 +40,16 @@ type radioCheckedMsg struct {
 
 // checkRadio asks the radio to sign a fresh challenge with its own key.
 func (m *Model) checkRadio() tea.Cmd {
+	m.trustGen++
+	gen := m.trustGen
 	m.trust = trustChecking
 	if m.ready.Console {
-		m.trust = trustVerified // a repeater on its own console logs in locally; no passwords go to it
+		m.trust, m.renewKey = trustVerified, false // a repeater on its own console logs in locally; no passwords go to it
 		return nil
 	}
 	signer, ok := m.radio.(radio.Signer)
 	if !ok || m.canSign() != nil {
+		m.renewKey = false
 		m.radioUnproven("it can't sign")
 		return nil
 	}
@@ -55,24 +59,26 @@ func (m *Model) checkRadio() tea.Cmd {
 	key := m.ready.Self.PubKey
 	return m.radioCall(func(ctx context.Context) tea.Msg {
 		sig, err := signer.Sign(ctx, data)
-		return radioCheckedMsg{key: key, data: data, sig: sig, err: err}
+		return radioCheckedMsg{gen: gen, key: key, data: data, sig: sig, err: err}
 	})
 }
 
 func (m *Model) radioChecked(msg radioCheckedMsg) {
-	if msg.key != m.ready.Self.PubKey {
-		return // an answer for a radio we've since moved on from
+	if msg.gen != m.trustGen || msg.key != m.ready.Self.PubKey {
+		return // an answer from an earlier connection or check
 	}
 	proved := msg.err == nil && ed25519.Verify(msg.key[:], msg.data, msg.sig[:])
 	key := radio.KeyHex(msg.key[:])
 	dev, saved := m.savedDevice()
 	other, relayed := m.keySavedElsewhere(key)
 	usbName, sameUSB := m.keyTrustedOnUSB(key)
+	renew := m.renewKey
+	m.renewKey = false
 	switch {
 	case proved && relayed:
 		m.radioChanged("its key belongs to " + other + ", saved at another Bluetooth address; something may be passing your radio's answers on")
-	case proved && (m.target.Kind == "SIM" || m.renewKey):
-		m.trust, m.renewKey = trustVerified, false
+	case proved && (m.target.Kind == "SIM" || renew):
+		m.trust = trustVerified
 		if saved && dev.Key != key {
 			m.pinRadio(key)
 		}

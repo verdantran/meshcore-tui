@@ -43,6 +43,13 @@ func clean(s string, line bool) string {
 			if next, _ := utf8.DecodeRuneInString(s[i+utf8.RuneLen(zwj):]); !prevEmoji || !basePictographic(next) {
 				continue
 			}
+		case r == 0xfe0f:
+			if !basePictographic(prev) {
+				next, _ := utf8.DecodeRuneInString(s[i+utf8.RuneLen(r):])
+				if !keycapBase(prev) || next != 0x20e3 {
+					continue
+				}
+			}
 		case tag(r):
 			if r == cancelTag {
 				if !flagSubTag(prev) {
@@ -92,7 +99,7 @@ func drop(r rune) bool {
 		return false
 	case r < 0x20, r == 0x7f, r >= 0x80 && r <= 0x9f:
 		return true
-	case r == 0x2065, r >= 0x180b && r <= 0x180d, r >= 0xfff0 && r <= 0xfff8:
+	case r == 0x2065, r >= 0x180b && r <= 0x180d, r == 0x180f, r >= 0xfff0 && r <= 0xfff8:
 		return true // unassigned Default_Ignorable_Code_Point / Mongolian variation selectors
 	case r == 0xe0000, r >= 0xe0002 && r <= 0xe001f, r >= 0xe0080 && r <= 0xe00ff, r >= 0xe01f0 && r <= 0xe0fff:
 		return true // unassigned tag/variation Default_Ignorable_Code_Point ranges
@@ -107,6 +114,8 @@ func tag(r rune) bool { return r >= 0xe0020 && r <= cancelTag }
 func flagSubTag(r rune) bool {
 	return r >= 0xe0030 && r <= 0xe0039 || r >= 0xe0061 && r <= 0xe007a
 }
+
+func keycapBase(r rune) bool { return r >= '0' && r <= '9' || r == '#' || r == '*' }
 
 // basePictographic is roughly Extended_Pictographic (excluding the standalone VS16 selector 0xFE0F).
 func basePictographic(r rune) bool {

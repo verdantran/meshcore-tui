@@ -291,14 +291,22 @@ func (m *Model) promptLines(ct radio.Contact, sess *admin.Session, w, rows int) 
 		}
 		return append(out, th.Fg(th.Dim, false).Render("enter sign in · leave blank to sign in as a guest · esc cancel"))
 	case promptEdit:
-		st := m.settingRows(sess)[a.setSel]
+		rows := m.settingRows(sess)
+		if len(rows) == 0 {
+			return nil
+		}
+		st := rows[min(max(a.setSel, 0), len(rows)-1)]
 		out := []string{th.Fg(th.Muted, true).Render("EDIT " + strings.ToUpper(st.Label)), "", field(st.Key, st.Kind == admin.KindPassword), ""}
 		if st.Help != "" {
 			out = append(out, th.Fg(th.Dim, false).Render(clip(st.Help, w)))
 		}
 		return append(out, th.Fg(th.Dim, false).Render("enter stage the change · it's sent when you apply with s · esc cancel"))
 	case promptRegion:
-		return []string{th.Fg(th.Muted, true).Render("NEW REGION UNDER " + strings.ToUpper(sess.Regions[a.regSel].Name)), "", field("name", false), "",
+		if len(sess.Regions) == 0 {
+			return nil
+		}
+		parent := sess.Regions[min(max(a.regSel, 0), len(sess.Regions)-1)].Name
+		return []string{th.Fg(th.Muted, true).Render("NEW REGION UNDER " + strings.ToUpper(parent)), "", field("name", false), "",
 			th.Fg(th.Dim, false).Render("enter add region (broadcasts allowed) · esc cancel")}
 	case promptDiff:
 		return m.diffLines(ct, w)

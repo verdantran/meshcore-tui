@@ -124,10 +124,11 @@ type Session struct {
 	PacketLog    *PacketLog        // the last log read over USB
 	PacketLogAt  time.Time
 
-	inflight *Command
-	queue    []*Command
-	held     int // the timed-out command whose late window is open; the queue waits until it shuts
-	owed     int // replies still due from commands that timed out
+	inflight   *Command
+	queue      []*Command
+	held       int // the timed-out command whose late window is open; the queue waits until it shuts
+	owed       int // replies still due from commands that timed out
+	owedSecret int // how many of those owed replies were secret reads (e.g. get guest.password)
 }
 
 func (s *Session) Latest() (StatusPoint, bool) {
@@ -449,7 +450,15 @@ func Redact(text string) string {
 	if strings.EqualFold(f[0], "set") {
 		return f[0] + " " + f[1] + " ••••••"
 	}
-	return f[0] + " ••••••"
+	return "password ••••••"
+}
+
+func redactPasswordEcho(text string) (string, bool) {
+	trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), ">"))
+	if strings.HasPrefix(strings.ToLower(trimmed), "password now:") {
+		return "password now: ••••••", true
+	}
+	return text, false
 }
 
 // Silent reports whether a command makes the node go away without replying.
@@ -522,13 +531,16 @@ func (s *Service) OnReply(from [6]byte, text string, now time.Time) (sess *Sessi
 		}
 		return sess, nil, s.nextCommand(sess, now)
 	case c == nil:
+		if r, ok := redactPasswordEcho(text); ok {
+			text = r
+		}
 		sess.Console = appendLine(sess.Console, Line{At: now, Text: text}) // unsolicited, keep it anyway
 		return sess, nil, nil
 	case c.Purpose == purposeSync && !strings.Contains(text, "(Build"):
 		s.lateReply(sess, text, now)
 		return sess, nil, nil
 	case c.Purpose == purposeSync:
-		sess.owed = 0
+		sess.owed, sess.owedSecret = 0, 0
 	}
 	s.settle(sess, text, false, now)
 	return sess, c, s.nextCommand(sess, now)
@@ -536,6 +548,14 @@ func (s *Service) OnReply(from [6]byte, text string, now time.Time) (sess *Sessi
 
 func (s *Service) lateReply(sess *Session, text string, now time.Time) {
 	sess.owed = max(sess.owed-1, 0)
+	if r, ok := redactPasswordEcho(text); ok {
+		text = r
+	} else if sess.owedSecret > 0 {
+		sess.owedSecret--
+		if !strings.HasPrefix(text, "Error") && !strings.HasPrefix(text, "Unknown") {
+			text = "> ••••••"
+		}
+	}
 	sess.Console = appendLine(sess.Console, Line{At: now, Text: "late reply, not taken as an answer: " + text, Error: true})
 }
 
@@ -547,8 +567,12 @@ func (s *Service) CommandTimedOut(key [32]byte, id int, now time.Time) bool {
 		return false
 	}
 	sync := sess.inflight.Purpose == purposeSync
+	wasSecret := secretGet(sess.inflight.Text, sess.inflight.Purpose)
 	s.settle(sess, fmt.Sprintf("no reply after %s", CommandTimeout), true, now)
 	sess.held, sess.owed = id, sess.owed+1
+	if wasSecret {
+		sess.owedSecret++
+	}
 	if sync {
 		for _, c := range sess.queue {
 			sess.inflight = c
@@ -575,10 +599,8 @@ func (s *Service) settle(sess *Session, text string, failed bool, now time.Time)
 	sess.inflight = nil
 	errLine := failed || strings.HasPrefix(text, "Error") || strings.HasPrefix(text, "Unknown")
 	consoleText := text
-	trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), ">"))
-	if Secret(c.Text) && strings.HasPrefix(strings.ToLower(trimmed), "password now:") {
-		text = "password now: ••••••" // the firmware echoes the new password
-		consoleText = text
+	if r, ok := redactPasswordEcho(text); Secret(c.Text) && ok {
+		text, consoleText = r, r // the firmware echoes the new password
 	} else if !failed && !errLine && secretGet(c.Text, c.Purpose) {
 		if val, err := ParseGet(text); err == nil && val == "" {
 			consoleText = "> "

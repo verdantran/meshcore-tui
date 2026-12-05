@@ -478,6 +478,19 @@ func TestSecretsStayOffTheConsole(t *testing.T) {
 	if sess.Settings["ro.password"].Value != "supersecret-ro.password" {
 		t.Errorf("settings should still track non-empty password state: %+v", sess.Settings["ro.password"])
 	}
+	// Typo without space ("passwordhunter2") and late/unsolicited password echoes stay redacted.
+	if got := Redact("passwordhunter2"); strings.Contains(got, "hunter2") {
+		t.Errorf("Redact leaked no-space password typo: %q", got)
+	}
+	c := s.Command(dundry.Key, "get guest.password", "get guest.password", t0)
+	s.CommandTimedOut(dundry.Key, c.ID, t0)
+	s.OnReply(prefix(dundry), "> late-secret-value", t0)
+	s.OnReply(prefix(dundry), "password now: unsolicited-secret", t0)
+	for _, l := range sess.Console {
+		if strings.Contains(l.Text, "late-secret-value") || strings.Contains(l.Text, "unsolicited-secret") {
+			t.Errorf("console leaked late/unsolicited secret: %q", l.Text)
+		}
+	}
 	if Secret("set tx 20") || Secret("ver") || Secret("") {
 		t.Error("ordinary commands aren't secret")
 	}

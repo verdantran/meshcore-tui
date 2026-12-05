@@ -16,6 +16,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/verdantran/meshcore-tui/internal/config"
 	"github.com/verdantran/meshcore-tui/internal/motion"
 	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/theme"
@@ -151,6 +152,7 @@ func TestDrawableDropsEveryControl(t *testing.T) {
 		"a\x90+q544e\x1b\\b":      "a\uFFFD+q544eb",
 		"a\r\x1b[2Kfake":          "afake",
 		"\x1b[2Jclear\x1b[6n":     "clear",
+		"\x1b[?4mhi\x1b[>4;2m":    "hi",
 		"a\x1bcb\x7f":             "ab",
 		"\x1b[31mred\x1b[m\nnext": "\x1b[31mred\x1b[m\nnext",
 	} {
@@ -255,5 +257,22 @@ func TestRowsEndAtTheEdgeWithJoinedEmoji(t *testing.T) {
 				t.Errorf("method %v, tab %c: no row shows the name", method, tab)
 			}
 		}
+	}
+}
+
+func TestPasteCannotTriggerModalHotkeysOrConfirm(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.m.opt.Config = &config.Config{}
+	h.openConvo("#bristol")
+	h.m.runCommand("filter add text spam")
+	h.keys("F")
+	if !h.m.chats.filtersOpen || len(h.m.opt.Config.Messages.Filters) != 1 {
+		t.Fatal("filter panel should be open with 1 rule")
+	}
+	// Pasting "xy" while the filter list is open must NOT delete the rule.
+	h.m.Update(tea.PasteMsg{Content: "xy"})
+	if len(h.m.opt.Config.Messages.Filters) != 1 || h.m.asking != nil {
+		t.Fatalf("paste in filter panel executed hotkeys: rules=%d asking=%v", len(h.m.opt.Config.Messages.Filters), h.m.asking)
 	}
 }

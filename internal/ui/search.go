@@ -20,6 +20,7 @@ import (
 	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/store"
 	"github.com/verdantran/meshcore-tui/internal/theme"
+	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
 
 // fold is text as a filter compares it: lower case, without accents, so "zoe" finds "Zoë" whether the ë
@@ -187,12 +188,14 @@ func (m *Model) searchLines(w, rows int) []string {
 	start := max(s.sel-(rows-3)/2, 0)
 	for i := start; i < len(s.results) && len(out) < rows; i++ {
 		r := s.results[i]
-		where := m.chat.Title(r.Convo)
+		where := untrusted.Line(m.chat.Title(r.Convo))
+		sender := untrusted.Line(r.Sender)
+		text := untrusted.Line(r.Text)
 		line := th.Fg(th.Dim, false).Render(r.RecvAt.Local().Format("02 Jan 15:04")+"  ") +
 			th.Fg(th.Cyan, false).Render(col(where, 14)) + " " +
-			th.Fg(th.Muted, true).Render(r.Sender+": ") + m.highlight(r.Text, s.query.text, th.Text, nil)
+			th.Fg(th.Muted, true).Render(sender+": ") + m.highlight(text, s.query.text, th.Text, nil)
 		if i == s.sel {
-			out = append(out, th.Fg(th.Magenta, true).Render("▌")+m.raised(fit(" "+plainResult(r, where), w-1)))
+			out = append(out, th.Fg(th.Magenta, true).Render("▌")+m.raised(fit(" "+plainResult(r, where, sender, text), w-1)))
 			continue
 		}
 		out = append(out, " "+line)
@@ -201,8 +204,8 @@ func (m *Model) searchLines(w, rows int) []string {
 }
 
 // plainResult is a result row without colour, for drawing on the raised selection fill.
-func plainResult(r store.Message, where string) string {
-	return r.RecvAt.Local().Format("02 Jan 15:04") + "  " + col(where, 14) + " " + r.Sender + ": " + r.Text
+func plainResult(r store.Message, where, sender, text string) string {
+	return r.RecvAt.Local().Format("02 Jan 15:04") + "  " + col(where, 14) + " " + sender + ": " + text
 }
 
 type span struct {

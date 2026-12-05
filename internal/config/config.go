@@ -140,7 +140,7 @@ func dir(xdg, windows, underHome string) string {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return filepath.Join(os.TempDir(), "meshcore-tui")
+		return filepath.Join(os.TempDir(), fmt.Sprintf("meshcore-tui-%d", os.Getuid()))
 	}
 	return filepath.Join(home, underHome, "meshcore-tui")
 }

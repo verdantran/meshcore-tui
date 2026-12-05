@@ -533,3 +533,58 @@ func TestSigKeyLimits(t *testing.T) {
 		t.Fatalf("%d revocations kept", len(rev))
 	}
 }
+
+func TestPinnedSigKeysSurviveFlood(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	at := time.Date(2026, 4, 10, 12, 0, 0, 0, time.UTC)
+	pinnedKey := [32]byte{0x99, 1}
+	pinnedRadio := [32]byte{0x99, 2}
+	if err := s.SetPin("Alice", pinnedKey, at); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.BindSigKey(SigKey{Key: pinnedKey, Radio: pinnedRadio, TS: 1}, at); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ProveSigKey(pinnedKey, pinnedRadio); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RevokeSigKey(pinnedKey, 2); err != nil {
+		t.Fatal(err)
+	}
+	// Flood bindings across many distinct radios and revocations past global caps.
+	for i := range bindsMax + 20 {
+		k := [32]byte{0x77, byte(i), byte(i >> 8)}
+		r := [32]byte{0x88, byte(i), byte(i >> 8)}
+		if err := s.BindSigKey(SigKey{Key: k, Radio: r, TS: 1}, at.Add(time.Duration(i+1)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.ProveSigKey(k, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range revokedMax + 20 {
+		if err := s.RevokeSigKey([32]byte{0x66, byte(i), byte(i >> 8)}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	binds, rev, err := s.SigKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundBind := false
+	for _, b := range binds {
+		if b.Key == pinnedKey && b.Radio == pinnedRadio {
+			foundBind = true
+		}
+	}
+	if !foundBind {
+		t.Error("pinned key binding was evicted by flood")
+	}
+	if !rev[pinnedKey] {
+		t.Error("pinned key revocation was evicted by flood")
+	}
+}

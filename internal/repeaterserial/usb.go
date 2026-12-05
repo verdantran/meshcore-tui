@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"sync"
+	"time"
 
 	"go.bug.st/serial"
 
@@ -135,7 +136,9 @@ func (u *USB) probe(ctx context.Context) *Repeater {
 		return nil
 	}
 	con := NewConsole(rw)
-	if _, ok := Probe(ctx, con); !ok {
+	pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if _, ok := Probe(pctx, con); !ok {
 		con.Close()
 		return nil
 	}

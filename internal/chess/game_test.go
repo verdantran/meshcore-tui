@@ -239,11 +239,12 @@ func TestAdversarialChessMessages(t *testing.T) {
 	l.add(true, "♟abc new white")
 	// Opponent tries to flip sides mid-game and accept a non-existent draw offer.
 	l.add(false, "♟abc new white")
-	l.add(false, "♟abc draw!")
+	l.add(false, "♟abc draw ok")
 	// Opponent tries to play white's opening move (our turn!).
-	l.add(false, "♟abc 0 e4 8000")
-	// Opponent sends a corrupt sync FEN.
+	l.add(false, "♟abc 1. e4 #8000")
+	// Opponent sends a corrupt sync FEN and an out-of-range fullmove FEN.
 	l.add(false, "♟abc sync not-a-fen")
+	l.add(false, "♟abc sync rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1000")
 	g := Latest(l.entries)
 	if g.Mine != White {
 		t.Errorf("duplicate new flipped side: %v", g.Mine)
@@ -254,8 +255,19 @@ func TestAdversarialChessMessages(t *testing.T) {
 	if g.Ply != 0 || len(g.Played) != 0 {
 		t.Errorf("opponent played our turn: ply=%d played=%d", g.Ply, len(g.Played))
 	}
-	// Huge fullmove numbers in FEN do not overflow plyOf.
+	// An expired draw offer (declined by a subsequent move) cannot be accepted later.
+	l.play(t, true, "e4")
+	l.add(true, "♟abc draw?")
+	l.play(t, false, "e5") // declines the draw offer
+	l.add(false, "♟abc draw ok")
+	if g := Latest(l.entries); g.End != nil {
+		t.Errorf("expired draw offer was accepted after intervening move: %+v", g.End)
+	}
+	// Huge fullmove numbers in FEN do not overflow plyOf and preserve Black's parity.
 	if p := plyOf("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 4611686018427387905"); p != 0 {
-		t.Errorf("plyOf overflowed: %d", p)
+		t.Errorf("plyOf white overflowed: %d", p)
+	}
+	if p := plyOf("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 10000"); p != 1 {
+		t.Errorf("plyOf black lost parity: %d", p)
 	}
 }

@@ -39,13 +39,23 @@ const (
 // Tile is an x, y at DetailZoom.
 type Tile [2]int
 
-// TilesFor lists the tiles covering a box, which may run past ±180.
+// TilesFor lists the tiles covering a box, which may run past ±180. Capped at MaxTiles+1 so huge
+// boxes can't allocate millions of entries before Fetch rejects them.
 func TilesFor(b Box) []Tile {
 	n := 1 << DetailZoom
+	x0, x1 := tileX(b[0]), tileX(b[2])
+	if x1-x0 >= n {
+		x1 = x0 + n - 1
+	}
+	y0 := min(max(tileY(b[3]), 0), n-1)
+	y1 := min(max(tileY(b[1]), 0), n-1)
 	var out []Tile
-	for x := tileX(b[0]); x <= tileX(b[2]); x++ {
-		for y := tileY(b[3]); y <= tileY(b[1]); y++ {
+	for x := x0; x <= x1; x++ {
+		for y := y0; y <= y1; y++ {
 			out = append(out, Tile{((x % n) + n) % n, y})
+			if len(out) > MaxTiles {
+				return out
+			}
 		}
 	}
 	return out
@@ -125,14 +135,11 @@ func (d *Detail) Missing(b Box) []Tile {
 }
 
 func LoadDetail(path string) (*Detail, error) {
-	f, err := os.Open(path)
+	f, err := privfile.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
-		return nil, errors.New("street map file isn't a regular file")
-	}
 	zr, err := gzip.NewReader(f)
 	if err != nil {
 		return nil, err
@@ -232,8 +239,10 @@ func (f Fetcher) Fetch(ctx context.Context, d *Detail, tiles []Tile, progress fu
 	}
 	out := &Detail{Lines: map[string][][][2]float64{}}
 	if d != nil {
-		*out = *d
-		out.Lines = map[string][][][2]float64{}
+		out.Tiles = append([]Tile(nil), d.Tiles...)
+		out.Sea = append([][][2]float64(nil), d.Sea...)
+		out.Islands = append([][][2]float64(nil), d.Islands...)
+		out.Places = append([]Place(nil), d.Places...)
 		for k, v := range d.Lines {
 			out.Lines[k] = append([][][2]float64(nil), v...)
 		}

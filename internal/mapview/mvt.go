@@ -140,19 +140,36 @@ type rawFeature struct {
 	geom []uint32
 }
 
+const (
+	maxTileFeatures = 50_000
+	maxTilePoints   = 200_000
+	maxFeatureTags  = 32
+)
+
+func wantLayer(name string) bool {
+	switch name {
+	case "water", "waterway", "transportation", "place":
+		return true
+	}
+	return false
+}
+
 func decodeLayer(b []byte) (mvtLayer, error) {
 	p := pbuf{b: b}
 	l := mvtLayer{Extent: 4096}
 	var keys []string
 	var values []any
-	var raws []rawFeature
+	var rawBytes [][]byte
 	for len(p.b) > 0 && p.err == nil {
 		key := p.varint()
 		switch {
 		case key == 1<<3|2:
 			l.Name = string(p.bytes())
 		case key == 2<<3|2:
-			raws = append(raws, decodeFeature(p.bytes(), &p.err))
+			fb := p.bytes()
+			if len(rawBytes) < maxTileFeatures {
+				rawBytes = append(rawBytes, fb)
+			}
 		case key == 3<<3|2:
 			keys = append(keys, string(p.bytes()))
 		case key == 4<<3|2:
@@ -170,15 +187,26 @@ func decodeLayer(b []byte) (mvtLayer, error) {
 	if p.err != nil {
 		return l, p.err
 	}
-	for _, r := range raws {
+	if !wantLayer(l.Name) {
+		return l, nil
+	}
+	pointsLeft := maxTilePoints
+	for _, fb := range rawBytes {
+		r := decodeFeature(fb, &p.err)
+		if p.err != nil {
+			return l, p.err
+		}
 		f := mvtFeature{Type: r.typ, Props: map[string]any{}}
-		for i := 0; i+1 < len(r.tags); i += 2 {
+		for i := 0; i+1 < len(r.tags) && len(f.Props) < maxFeatureTags; i += 2 {
 			if uint64(r.tags[i]) < uint64(len(keys)) && uint64(r.tags[i+1]) < uint64(len(values)) {
 				f.Props[keys[r.tags[i]]] = values[r.tags[i+1]]
 			}
 		}
-		f.Parts, f.Outer = geometry(r.geom, r.typ)
+		f.Parts, f.Outer = geometryLimit(r.geom, r.typ, &pointsLeft)
 		l.Features = append(l.Features, f)
+		if pointsLeft <= 0 {
+			break
+		}
 	}
 	return l, nil
 }
@@ -242,6 +270,11 @@ func decodeValue(b []byte, err *error) any {
 
 // geometry runs the tile's drawing commands: MoveTo, LineTo and ClosePath with zigzag-encoded deltas.
 func geometry(cmds []uint32, typ featureType) ([][]tilePoint, []bool) {
+	limit := maxTilePoints
+	return geometryLimit(cmds, typ, &limit)
+}
+
+func geometryLimit(cmds []uint32, typ featureType, pointsLeft *int) ([][]tilePoint, []bool) {
 	var parts [][]tilePoint
 	var cur []tilePoint
 	var x, y int32
@@ -258,10 +291,11 @@ func geometry(cmds []uint32, typ featureType) ([][]tilePoint, []bool) {
 		switch id {
 		case 1, 2:
 			for range count {
-				if i+1 >= len(cmds) {
+				if i+1 >= len(cmds) || *pointsLeft <= 0 {
 					flush()
 					return parts, outers(parts, typ)
 				}
+				*pointsLeft--
 				x += zz(cmds[i])
 				y += zz(cmds[i+1])
 				i += 2

@@ -144,6 +144,7 @@ type Model struct {
 	mouseOn       bool
 	extraCommands []command
 	trust         radioTrust // whether the radio has proved it's the one saved, which saved passwords need
+	trustGen      int        // bumped on dial, reconnect, and each checkRadio so stale replies are dropped
 	trustWhy      string     // why it isn't verified, when it isn't
 	renewKey      bool       // the radio's key is expected to change: a factory reset, a new key, or :radio trust
 }
@@ -281,6 +282,8 @@ func (m *Model) Init() tea.Cmd {
 func (m *Model) dial(t Target) tea.Cmd {
 	m.closeRadio()
 	m.contacts.forgetMarks() // they're of this radio's contacts, and another may have the same ones
+	m.trustGen++
+	m.renewKey = false
 	m.target = t
 	if m.adm.local {
 		m.adm.local, m.adm.opened = false, false
@@ -574,6 +577,7 @@ func (m *Model) apply(e radio.Event) tea.Cmd {
 		m.addLog(now, "CONNECTION LOST  "+untrusted.Line(e.Err.Error())+" · reconnecting…", radio.ToneFail)
 	case radio.Restored:
 		m.linked = linkUp
+		m.trustGen++
 		m.trust = trustChecking // whatever answered may not be the same radio; it proves itself again on Ready
 		m.addLog(now, "RECONNECTED", radio.ToneOK)
 		m.device.loaded, m.device.err = false, nil // a reboot or reset may have changed everything

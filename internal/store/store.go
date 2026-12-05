@@ -235,6 +235,9 @@ func migrate(db *sql.DB) error {
 	if _, err := db.Exec(`DROP TABLE IF EXISTS sig_keys`); err != nil { // the unreleased first draft of sig_bindings
 		return err
 	}
+	if err := hashLegacyParked(db); err != nil {
+		return err
+	}
 	var hexKeys int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('node_status') WHERE name = 'node' AND type = 'TEXT'`).Scan(&hexKeys); err != nil {
 		return err
@@ -255,6 +258,46 @@ func migrate(db *sql.DB) error {
 		`CREATE INDEX node_status_at ON node_status (node, at)`,
 	} {
 		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func hashLegacyParked(db *sql.DB) error {
+	rows, err := db.Query(`SELECT DISTINCT convo FROM messages WHERE convo LIKE 'chx:%' AND length(convo) = 36
+		UNION SELECT DISTINCT convo FROM reads WHERE convo LIKE 'chx:%' AND length(convo) = 36`)
+	if err != nil {
+		return err
+	}
+	var old []string
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			rows.Close()
+			return err
+		}
+		old = append(old, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(old) == 0 {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, c := range old {
+		b, err := hex.DecodeString(strings.TrimPrefix(c, "chx:"))
+		if err != nil || len(b) != 16 {
+			continue
+		}
+		hashed := string(ParkedConvo([16]byte(b)))
+		if _, err := tx.Exec(`UPDATE messages SET convo = ? WHERE convo = ?`, hashed, c); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE OR REPLACE reads SET convo = ? WHERE convo = ?`, hashed, c); err != nil {
 			return err
 		}
 	}
@@ -492,6 +535,8 @@ func (s *Store) SigKeys() ([]SigKey, map[[32]byte]bool, error) {
 }
 
 // BindSigKey records a radio vouching for a signing key, heard at a time.
+const bindsPerRadio = 8
+
 func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -508,10 +553,20 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE key = ?
 			ORDER BY proven DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{k.Key[:], bindsPerKey}},
+		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE radio = ? AND proven = 0
+			AND key NOT IN (SELECT key FROM pins)
+			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			[]any{k.Radio[:], bindsPerRadio}},
+		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE radio = ? AND proven = 1
+			AND key NOT IN (SELECT key FROM pins)
+			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			[]any{k.Radio[:], bindsPerRadio}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 0
+			AND key NOT IN (SELECT key FROM pins)
 			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{bindsMax / 2}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 1
+			AND key NOT IN (SELECT key FROM pins)
 			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{bindsMax / 2}},
 	} {
@@ -529,7 +584,7 @@ func (s *Store) ProveSigKey(key, radio [32]byte) error {
 }
 
 // RevokeSigKey marks a signing key revoked. Past revokedMax, the oldest revocations of keys no longer bound
-// go, so binding and revoking throwaway keys can't grow the table without end.
+// or pinned go, so binding and revoking throwaway keys can't grow the table or un-revoke a pinned key.
 func (s *Store) RevokeSigKey(key [32]byte, ts uint32) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -540,8 +595,9 @@ func (s *Store) RevokeSigKey(key [32]byte, ts uint32) error {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM sig_revoked WHERE rowid IN (SELECT rowid FROM sig_revoked
-		WHERE key NOT IN (SELECT key FROM sig_bindings) ORDER BY rowid DESC LIMIT -1
-		OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_revoked WHERE key IN (SELECT key FROM sig_bindings))))`, revokedMax); err != nil {
+		WHERE key NOT IN (SELECT key FROM sig_bindings) AND key NOT IN (SELECT key FROM pins)
+		ORDER BY rowid DESC LIMIT -1
+		OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_revoked WHERE key IN (SELECT key FROM sig_bindings) OR key IN (SELECT key FROM pins))))`, revokedMax); err != nil {
 		return err
 	}
 	return tx.Commit()

@@ -121,6 +121,11 @@ func (s *stream) Connect(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
+	if s.ctx.Err() != nil {
+		s.mu.Unlock()
+		c.Close()
+		return s.ctx.Err()
+	}
 	s.conn = c
 	s.mu.Unlock()
 	go s.dispatch()
@@ -193,6 +198,7 @@ func (s *stream) readLoop(c io.ReadWriteCloser) {
 	for {
 		err := s.read(c)
 		if s.ctx.Err() != nil {
+			c.Close()
 			return
 		}
 		s.mu.Lock()

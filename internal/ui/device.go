@@ -647,6 +647,9 @@ func (m *Model) devicePromptKey(s string) tea.Cmd {
 		if dm.prompt == devConfirm {
 			back = dm.confirm.back
 		}
+		if dm.prompt == devBackup {
+			dm.bak = backupState{}
+		}
 		dm.prompt, dm.key, dm.input = back, "", lineEdit{}
 		return nil
 	}
