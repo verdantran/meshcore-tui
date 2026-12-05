@@ -481,6 +481,9 @@ func (s *Sim) chatter(now time.Time) {
 	lines := chatterFor(ch.Name)
 	who := []string{"Alice", "Bob", "Carol", "Dan", "Eve", "Hilltop Ops"}[s.intn(6)]
 	text := lines[s.intn(len(lines))]
+	if ch.Name == "Public" && s.intn(4) == 0 {
+		who, text = "Spam bot", "this is a test spam message" // something for the spam filters to catch
+	}
 	hops := s.hops(s.intn(4) + 1)
 	// The radio hears the encrypted packet and then hands over the message it decrypted.
 	s.heardPacket(now, s.groupText(now, hops, ch, who, text))

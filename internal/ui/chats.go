@@ -14,6 +14,7 @@ import (
 
 	"github.com/verdantran/meshcore-tui/internal/admin"
 	"github.com/verdantran/meshcore-tui/internal/chat"
+	"github.com/verdantran/meshcore-tui/internal/filter"
 	"github.com/verdantran/meshcore-tui/internal/motion"
 	"github.com/verdantran/meshcore-tui/internal/packets"
 	"github.com/verdantran/meshcore-tui/internal/radio"
@@ -64,7 +65,13 @@ type chatsModel struct {
 	pins     map[string]store.Pin // keys names are trusted to sign with; nil until read
 	pinsRev  int
 	order    []string // the demo's channel order, kept for the session (channelOrder)
-	names    nameIndex
+
+	filtered     int  // messages in the open conversation the filters hide or dim
+	showFiltered bool // show hidden messages, dimmed
+	filtersOpen  bool // the Filters panel (F)
+	filterSel    int
+	form         *filterForm // adding or editing a filter in the panel
+	names        nameIndex
 
 	signedMsgs map[string]store.Message // the message each signature heard was for, by channel and timestamp
 	signedAge  []string                 // signedMsgs' keys, oldest first; some may have gone
@@ -182,8 +189,10 @@ func (m *Model) rebuildChats(reload bool) {
 		for i, f := range found {
 			c.msgs[len(found)-1-i] = f // search returns newest first; the pane wants oldest first
 		}
+		m.dropFiltered()
 	default:
 		c.msgs, _ = m.chat.Messages(cur.Convo, historyLen)
+		m.dropFiltered()
 	}
 	if c.board != nil && cur.Convo == c.board.convo {
 		m.refreshBoard()
@@ -241,10 +250,16 @@ func (m *Model) chatEvent(e radio.Event) tea.Cmd {
 			m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
 			return nil
 		}
-		flash(m.chats.arrived, msg.ID, m.now, arriveDur)
 		if e.Queued && e.Channel {
 			flash(m.chats.queued, msg.ID, m.now, sigHold)
 		}
+		if m.chat.Filtered(msg) != filter.None {
+			m.routeArrived(msg)
+			m.sigArrived(msg)
+			m.chatsChanged(msg.Convo)
+			return nil
+		}
+		flash(m.chats.arrived, msg.ID, m.now, arriveDur)
 		m.routeArrived(msg)
 		m.sigArrived(msg)
 		title := m.chat.Title(msg.Convo)
@@ -419,6 +434,11 @@ func (m *Model) chatsKey(s string) (tea.Cmd, bool) {
 	if c.chanStage != chanNone {
 		return m.channelKey(s)
 	}
+	if c.filtersOpen {
+		if cmd, ok := m.filtersKey(s); ok {
+			return cmd, true
+		}
+	}
 	if c.filtering {
 		filterKey(&c.filter, &c.filtering, s)
 		c.scroll = 0
@@ -572,6 +592,8 @@ func (m *Model) chatsKey(s string) (tea.Cmd, bool) {
 		m.addLog(m.now, "RETRY  nothing here failed to send", radio.ToneInfo)
 	case "S":
 		m.toggleChannelSigning()
+	case "F":
+		m.openFilters()
 	case "shift+up", "K":
 		m.moveChannel(-1)
 	case "shift+down", "J":
@@ -586,6 +608,15 @@ func (m *Model) chatsKey(s string) (tea.Cmd, bool) {
 		return nil, false
 	}
 	return nil, true
+}
+
+// hideHint offers h while the picked message is one a spam filter can hide.
+func (m *Model) hideHint() string {
+	i := m.picked()
+	if i < 0 || m.chats.msgs[i].Out || !m.chats.msgs[i].Convo.IsChannel() {
+		return ""
+	}
+	return m.th.Paint(m.th.Cyan, true, "h") + m.th.Paint(m.th.Text, false, " hide sender · ")
 }
 
 // joinHint offers J while the picked message mentions a hashtag channel we're not in.
@@ -697,6 +728,9 @@ func (m *Model) readingKey(s string) (tea.Cmd, bool) {
 			return nil, true
 		}
 		return m.joinHashtag(name), true
+	case "h", "H":
+		m.hideLike(c.msgs[i], s == "h")
+		return nil, true
 	case "y":
 		msg := c.msgs[i]
 		m.addLog(m.now, "COPIED  "+msg.Sender+"'s message, to the clipboard", radio.ToneOK)
@@ -926,6 +960,9 @@ func (m *Model) convoPane(w, rows int) []string {
 	if until, ok := m.mutedUntil(cur.Convo, cur.Title); ok {
 		route += " · × muted " + m.untilText(until) + " (m)"
 	}
+	if c.filtered > 0 {
+		route += fmt.Sprintf(" · %d filtered (F)", c.filtered)
+	}
 	head := title + th.Paint(th.Dim, false, "  "+route)
 	if c.filter.text != "" || c.filtering {
 		head = title + th.Paint(th.Yellow, true, "  / ") + filterText(th, c.filter, c.filtering, 24) +
@@ -976,10 +1013,14 @@ func (m *Model) convoPane(w, rows int) []string {
 			th.Paint(th.Cyan, true, "i")+th.Paint(th.Text, false, " signal · ")+
 			th.Paint(th.Cyan, true, "M")+th.Paint(th.Text, false, " route on the map · ")+
 			th.Paint(th.Cyan, true, "y")+th.Paint(th.Text, false, " copy · ")+
+			m.hideHint()+
 			m.joinHint()+
 			th.Paint(th.Dim, false, "← back to conversations"), w)
 	default:
 		hs := []string{"enter write", "↑↓ conversations", "n add channel", "→ pick a message", "r reply", "/ filter", "ctrl+f search all"}
+		if cur.Kind == chat.KindChannel {
+			hs = slices.Insert(hs, 5, "F spam filters")
+		}
 		if ct, ok := m.chat.Contact(cur.Convo); ok && cur.Kind == chat.KindDirect && ct.Type == radio.TypeChat {
 			hs = slices.Insert(hs, 1, "c chess")
 		}
@@ -1070,7 +1111,8 @@ func (m *Model) messageHeight(msg store.Message, w int) int {
 func (m *Model) messageLines(msg store.Message, w int) []string {
 	th, now := m.th, m.now
 	bar := " "
-	mention := !msg.Out && m.chat != nil && m.chat.Mentions(msg.Text)
+	filtered := m.chat != nil && m.chat.Filtered(msg) != filter.None
+	mention := !msg.Out && !filtered && m.chat != nil && m.chat.Mentions(msg.Text)
 	picked := m.chats.reading && msg.ID == m.chats.cur
 	switch {
 	case picked:
@@ -1085,20 +1127,31 @@ func (m *Model) messageLines(msg store.Message, w int) []string {
 	}
 	stamp := th.Paint(th.Dim, false, msg.RecvAt.Local().Format("15:04")+" ")
 	nameCol := m.nameColour(msg.Sender)
-	if msg.Out {
+	textCol := th.Text
+	switch {
+	case msg.Out:
 		nameCol = th.Magenta
+	case filtered:
+		nameCol, textCol = th.Dim, th.Dim
 	}
 	// The sender keeps a few cells; the detail gets the rest, dropping the keys before it's cut.
 	metaRoom := w - visibleWidth(bar+stamp) - min(visibleWidth(msg.Sender), senderMax, 12) - 1
 	meta := m.messageMeta(msg)
+	if filtered {
+		meta = th.Paint(th.Dim, false, "filtered · ") + meta
+	}
 	if picked {
 		keys := ""
 		if _, pinned := m.pinOf(msg.Sender); msg.Sig == store.SigValid && !msg.Out && !pinned {
 			keys = th.Paint(th.Cyan, true, "K") + th.Paint(th.Dim, false, " trust key · ")
 		}
+		hide := ""
+		if !msg.Out && msg.Convo.IsChannel() {
+			hide = th.Paint(th.Dim, false, " · ") + th.Paint(th.Cyan, true, "h") + th.Paint(th.Dim, false, " hide")
+		}
 		keys = th.Paint(th.Cyan, true, "r") + th.Paint(th.Dim, false, " reply · ") +
 			th.Paint(th.Cyan, true, "M") + th.Paint(th.Dim, false, " route · ") +
-			th.Paint(th.Cyan, true, "y") + th.Paint(th.Dim, false, " copy   ") + keys
+			th.Paint(th.Cyan, true, "y") + th.Paint(th.Dim, false, " copy") + hide + "   " + keys
 		if visibleWidth(keys+meta) <= metaRoom {
 			meta = keys + meta
 		}
@@ -1118,7 +1171,7 @@ func (m *Model) messageLines(msg store.Message, w int) []string {
 	out := []string{headLine + strings.Repeat(" ", max(gap, 1)) + meta}
 	lines, lineMarks := wrapEmph(text, marks, max(w-8, 10), func(s string, w int) string { return renderWidth.Wrap(s, w, "") })
 	for i, l := range lines {
-		out = append(out, bar+"      "+m.highlight(l, m.chats.filter.text, th.Text, lineMarks[i]))
+		out = append(out, bar+"      "+m.highlight(l, m.chats.filter.text, textCol, lineMarks[i]))
 	}
 	if picked {
 		for i := range out {
