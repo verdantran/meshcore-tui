@@ -81,9 +81,12 @@ func TestDefaultIgnorablesAndEmojiTags(t *testing.T) {
 	if len([]rune(Text(longTags))) > 10 {
 		t.Errorf("unbounded flag tags kept: %d runes", len([]rune(Text(longTags))))
 	}
-	// U+180F and non-emoji U+FE0F are dropped while keycap emoji stays intact.
-	if got := Name("Alice\ufe0f\u180f"); got != "Alice" {
-		t.Errorf("Name kept U+FE0F/U+180F on ASCII: %q", got)
+	// Mongolian variation selectors stay intact in message text but are stripped from names.
+	if got := Text("\u1820\u180b"); got != "\u1820\u180b" {
+		t.Errorf("Text stripped Mongolian variation selector: %q", got)
+	}
+	if got := Name("Alice\ufe0f\u180b\u180f"); got != "Alice" {
+		t.Errorf("Name kept U+FE0F/Mongolian selectors on ASCII: %q", got)
 	}
 	keycap := "1\ufe0f\u20e3"
 	if Text(keycap) != keycap {

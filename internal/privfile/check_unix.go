@@ -38,8 +38,6 @@ func parents(dir string) error {
 			stop[h] = true
 		}
 	}
-	// Check the leaf path itself via Lstat so an attacker-owned symlink in a sticky directory (like /tmp)
-	// cannot point at a victim's private folder and be retargeted later.
 	if lfi, err := os.Lstat(abs); err != nil {
 		return err
 	} else if lfi.Mode()&fs.ModeSymlink != 0 {

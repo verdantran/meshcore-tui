@@ -21,9 +21,9 @@ Files aren't encrypted separately from your computer's own disk encryption, so a
 
 ## What leaves your computer
 
-- **To your radio:** Messages you send, settings you change, and repeater/room passwords when you sign in. Saved passwords are only sent automatically once your radio proves its identity, and never without asking over WiFi.
+- **To your radio:** Messages you send, settings you change, and repeater/room passwords when you sign in. Saved passwords are only sent automatically once your radio proves its identity, and never without asking over WiFi. USB radios are trusted and pinned on first connect; a new Bluetooth radio needs `:radio trust` (or **This radio** on the Device screen) once before saved passwords are sent automatically.
 - **Over WiFi:** The connection between your computer and a WiFi radio isn't encrypted, so anyone on the same WiFi network could read or alter traffic — including channel secrets and passwords. USB and Bluetooth don't have this issue.
-- **Over Bluetooth:** Once paired, Bluetooth traffic is encrypted, and MeshCore's companion software refuses commands from unpaired computers. Even if a radio's PIN is set to `0`, it still requires pairing with a PIN (shown on its screen, or `123456` if it has no screen). Because of this, saved passwords are sent over Bluetooth just as over USB. (This relies on the radio's firmware enforcing pairing.) Pair in a private place when possible, as older Bluetooth pairing methods can be captured if someone is actively recording nearby.
+- **Over Bluetooth:** Once paired, Bluetooth traffic is encrypted, and MeshCore's companion software refuses commands from unpaired computers. Even if a radio's PIN is set to `0`, it still requires pairing with a PIN (shown on its screen, or `123456` if it has no screen). Once you trust a Bluetooth radio with `:radio trust`, saved passwords are sent over Bluetooth just as over USB. (This relies on the radio's firmware enforcing pairing.) Pair in a private place when possible, as older Bluetooth pairing methods can be captured if someone is actively recording nearby.
 - **Street maps:** Only downloaded from OpenFreeMap when you press `d` on the Map screen (or run `:map update`).
 
 There are no user accounts, analytics, crash reports, or automatic update checks.

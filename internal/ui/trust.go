@@ -71,7 +71,6 @@ func (m *Model) radioChecked(msg radioCheckedMsg) {
 	key := radio.KeyHex(msg.key[:])
 	dev, saved := m.savedDevice()
 	other, relayed := m.keySavedElsewhere(key)
-	usbName, sameUSB := m.keyTrustedOnUSB(key)
 	renew := m.renewKey || (m.renewFor != nil && *m.renewFor == msg.key)
 	m.renewKey, m.renewFor = false, nil
 	switch {
@@ -86,12 +85,16 @@ func (m *Model) radioChecked(msg radioCheckedMsg) {
 	case proved && saved && dev.Key == key:
 		m.trust = trustVerified
 		m.addLog(m.now, "RADIO VERIFIED  "+dev.Name+" (key "+key[:8]+")", radio.ToneOK)
-	case proved && sameUSB && (!saved || dev.Key == ""):
+	case proved && m.target.Kind == "USB" && (!saved || dev.Key == ""):
 		m.trust = trustVerified
 		if saved {
 			m.pinRadio(key)
 		}
-		m.addLog(m.now, "RADIO VERIFIED  "+usbName+" (key "+key[:8]+")", radio.ToneOK)
+		name := dev.Name
+		if name == "" {
+			name = "USB radio"
+		}
+		m.addLog(m.now, "RADIO VERIFIED  "+name+" (key "+key[:8]+")", radio.ToneOK)
 	case proved && (!saved || dev.Key == ""):
 		m.trust = trustNew
 		m.addLog(m.now, "NEW RADIO  key "+key[:8]+" isn't trusted yet — run :radio trust before saved repeater passwords will be sent automatically", radio.ToneInfo)
@@ -129,20 +132,6 @@ func (m *Model) keySavedElsewhere(key string) (string, bool) {
 	}
 	for _, d := range m.opt.Config.Devices {
 		if d.Kind == "BLE" && d.Key == key && d.Addr != m.target.Addr {
-			return d.Name, true
-		}
-	}
-	return "", false
-}
-
-// keyTrustedOnUSB finds an already-trusted USB radio with this key at another port name, so moving
-// cables doesn't require re-trusting a radio that just proved it holds your trusted key.
-func (m *Model) keyTrustedOnUSB(key string) (string, bool) {
-	if m.opt.Config == nil || m.target.Kind != "USB" {
-		return "", false
-	}
-	for _, d := range m.opt.Config.Devices {
-		if d.Kind == "USB" && d.Key == key && d.Addr != m.target.Addr {
 			return d.Name, true
 		}
 	}

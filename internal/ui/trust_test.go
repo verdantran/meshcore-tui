@@ -121,13 +121,13 @@ func TestNewRadioNeedsTrustBeforeSavedPasswords(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.until("checked", func() bool { return h.m.trust != trustChecking })
-	h.onDevice("USB", "/dev/cu.test", "")
+	h.onDevice("BLE", "AA:BB:CC", "")
 	h.prove(true)
 	if h.m.trust != trustNew || h.m.opt.Config.Devices[0].Key != "" {
-		t.Fatalf("an unseen radio must not be auto-trusted or pinned: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
+		t.Fatalf("an unseen BLE radio must not be auto-trusted or pinned: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
 	}
 	if safe, why := h.m.savedPasswordsOK(); safe || !strings.Contains(why, ":radio trust") {
-		t.Fatalf("new radio must not get saved passwords automatically: %v %q", safe, why)
+		t.Fatalf("new BLE radio must not get saved passwords automatically: %v %q", safe, why)
 	}
 
 	// Watched nodes don't auto-send saved passwords to an untrusted new radio.
@@ -139,20 +139,20 @@ func TestNewRadioNeedsTrustBeforeSavedPasswords(t *testing.T) {
 		t.Fatalf("saved password was sent to an untrusted new radio: %v", sess.State)
 	}
 
-	// Explicit :radio trust verifies and pins the key.
+	// Explicit :radio trust verifies and pins the BLE key.
 	h.keys(":")
 	h.typeLine("radio trust")
 	h.until("rechecked", func() bool { return h.m.trust != trustChecking })
-	if h.m.trust != trustVerified || h.m.opt.Config.Devices[0].Key != radio.KeyHex(h.m.ready.Self.PubKey[:]) {
+	key := radio.KeyHex(h.m.ready.Self.PubKey[:])
+	if h.m.trust != trustVerified || h.m.opt.Config.Devices[0].Key != key {
 		t.Errorf("trusted and saved after :radio trust: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
 	}
 
-	// Plugging that same trusted USB radio into another USB port recognises its key automatically.
-	key := radio.KeyHex(h.m.ready.Self.PubKey[:])
-	h.onDevice("USB", "/dev/cu.other", "", config.Device{Name: "MeshCore-k4", Kind: "USB", Addr: "/dev/cu.test", Key: key})
+	// A new USB radio is trusted and pinned automatically on first connect.
+	h.onDevice("USB", "/dev/cu.test", "")
 	h.prove(true)
 	if h.m.trust != trustVerified || h.m.opt.Config.Devices[0].Key != key {
-		t.Errorf("already-trusted USB radio on a new port should verify: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
+		t.Errorf("new USB radio should auto-trust and pin: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
 	}
 }
 

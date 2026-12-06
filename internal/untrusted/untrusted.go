@@ -99,10 +99,10 @@ func drop(r rune) bool {
 		return false
 	case r < 0x20, r == 0x7f, r >= 0x80 && r <= 0x9f:
 		return true
-	case r == 0x2065, r >= 0x180b && r <= 0x180d, r == 0x180f, r >= 0xfff0 && r <= 0xfff8:
-		return true // unassigned Default_Ignorable_Code_Point / Mongolian variation selectors
+	case r == 0x2065, r >= 0xfff0 && r <= 0xfff8:
+		return true
 	case r == 0xe0000, r >= 0xe0002 && r <= 0xe001f, r >= 0xe0080 && r <= 0xe00ff, r >= 0xe01f0 && r <= 0xe0fff:
-		return true // unassigned tag/variation Default_Ignorable_Code_Point ranges
+		return true
 	}
 	return r >= 0xad && r != zwj && !tag(r) && unicode.Is(unicode.Cf, r)
 }

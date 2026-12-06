@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 )
 
-const maxRead = 16 << 20 // 16 MiB cap on private config/key/tile files
+const maxRead = 16 << 20
 
 // Write replaces path with data, atomically.
 func Write(path string, data []byte) error {
@@ -20,8 +20,7 @@ func Write(path string, data []byte) error {
 	})
 }
 
-// WriteWith replaces path with what write writes. The temp file is always new and 0600, so neither a stale
-// file's permissions nor a symlink planted in its place can carry the contents anywhere else.
+// WriteWith writes to a 0600 temp file and renames it over path.
 func WriteWith(path string, write func(io.Writer) error) error {
 	dir := filepath.Dir(path)
 	if err := Dir(dir); err != nil {
@@ -47,7 +46,7 @@ func WriteWith(path string, write func(io.Writer) error) error {
 	return err
 }
 
-// OpenRegular opens a user-chosen regular file without blocking on FIFOs or device nodes.
+// OpenRegular opens a user-chosen regular file without blocking on FIFOs or devices.
 func OpenRegular(path string) (*os.File, error) {
 	f, err := openNonBlock(path)
 	if err != nil {
@@ -65,8 +64,7 @@ func OpenRegular(path string) (*os.File, error) {
 	return f, nil
 }
 
-// Open opens a private regular file in a folder no one else can change, without following symlinks or
-// blocking on FIFOs, and tightens its permissions to 0600 if needed.
+// Open opens a private regular file (following symlinks into folders you control) and tightens it to 0600.
 func Open(path string) (*os.File, error) {
 	if err := folder(filepath.Dir(path)); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -74,7 +72,17 @@ func Open(path string) (*os.File, error) {
 		}
 		return nil, err
 	}
-	f, err := openNoFollow(path)
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, &os.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
+		}
+		return nil, err
+	}
+	if err := folder(filepath.Dir(real)); err != nil {
+		return nil, err
+	}
+	f, err := openNoFollow(real)
 	if err != nil {
 		return nil, err
 	}
@@ -94,8 +102,7 @@ func Open(path string) (*os.File, error) {
 	return f, nil
 }
 
-// Read reads a private file from a folder no one else can change, and makes it 0600 if an older
-// version, or someone's umask, left it readable by others.
+// Read reads a private file and tightens it to 0600 if readable by others.
 func Read(path string) ([]byte, error) {
 	f, err := Open(path)
 	if err != nil {

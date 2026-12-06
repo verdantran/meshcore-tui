@@ -112,4 +112,19 @@ func TestReadTightensAndChecks(t *testing.T) {
 	if _, err := Read(path); err == nil {
 		t.Error("read from a folder anyone can write to")
 	}
+	os.Chmod(dir, 0o700)
+
+	// Symlinked config files (e.g. dotfile managers) load when the target folder is private, and fail when it isn't.
+	dots := t.TempDir()
+	target := filepath.Join(dots, "config.toml")
+	os.WriteFile(target, []byte("ok"), 0o600)
+	link := filepath.Join(dir, "config.toml")
+	os.Symlink(target, link)
+	if b, err := Read(link); err != nil || string(b) != "ok" {
+		t.Fatalf("symlinked file: %q %v", b, err)
+	}
+	os.Chmod(dots, 0o777)
+	if _, err := Read(link); err == nil {
+		t.Error("symlink into a folder anyone can write to should fail")
+	}
 }

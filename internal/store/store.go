@@ -437,8 +437,7 @@ func (s *Store) SetSig(id int64, sig Sig, key []byte) error {
 	return err
 }
 
-// SetSigAt records a message's signature and aligns its sent_at timestamp (for outgoing signed messages,
-// matching the whole-second radio timestamp so SignedBefore catches self-replays across restarts).
+// SetSigAt records a message's signature and updates sent_at when non-zero.
 func (s *Store) SetSigAt(id int64, sig Sig, key []byte, sentAt time.Time) error {
 	if sentAt.IsZero() {
 		return s.SetSig(id, sig, key)
@@ -545,8 +544,7 @@ func (s *Store) SigKeys() ([]SigKey, map[[32]byte]bool, error) {
 	return out, revoked, rrows.Err()
 }
 
-// V2Radios returns the latest proven v2 binding timestamp for each radio, so cycling throwaway keys
-// cannot erase a radio's v2 downgrade protection within bindLive.
+// V2Radios returns each radio's latest proven v2 binding timestamp.
 func (s *Store) V2Radios() (map[[32]byte]uint32, error) {
 	rows, err := s.db.Query(`SELECT radio, ts FROM sig_v2_radios`)
 	if err != nil {
@@ -621,8 +619,7 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 	return tx.Commit()
 }
 
-// ProveSigKey marks a binding proven: its key has signed a message naming its radio, and records a
-// watermark so the radio cannot later erase its v2 history by cycling throwaway keys.
+// ProveSigKey marks a binding proven and updates the radio's v2 watermark.
 func (s *Store) ProveSigKey(key, radio [32]byte) error {
 	tx, err := s.db.Begin()
 	if err != nil {
