@@ -179,7 +179,7 @@ func (m *Model) removeManyLines() []string {
 		th.Fg(th.Text, false).Render(fmt.Sprintf("Remove %s from the radio? Their message history stays here.", plural(len(list), "contact"))),
 		th.Fg(th.Dim, false).Render(nameList(names, 5))}
 	if len(list) >= 20 {
-		out = append(out, "", th.Fg(th.Yellow, false).Render("This can't be undone — back up your radio first on the Device screen (6 → b) to keep a copy."))
+		out = append(out, "", th.Fg(th.Yellow, false).Render("This can't be undone — run :radio backup (or back up on the Device screen) first to keep a copy."))
 	}
 	return append(out, "", th.Fg(th.Dim, false).Render("y remove · any other key cancels"))
 }
