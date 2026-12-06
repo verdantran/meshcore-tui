@@ -58,17 +58,23 @@ func TestRoundTripAndRemember(t *testing.T) {
 func TestPathsAndFailures(t *testing.T) {
 	saved := goos
 	t.Cleanup(func() { goos = saved })
+	xdgCfg := filepath.Join(t.TempDir(), "config")
+	xdgData := filepath.Join(t.TempDir(), "data")
 	goos = "linux"
-	t.Setenv("XDG_CONFIG_HOME", "/x/config")
-	t.Setenv("XDG_DATA_HOME", "/x/data")
-	if Dir() != filepath.Join("/x/config", "meshcore-tui") || DataDir() != filepath.Join("/x/data", "meshcore-tui") {
+	t.Setenv("XDG_CONFIG_HOME", xdgCfg)
+	t.Setenv("XDG_DATA_HOME", xdgData)
+	if Dir() != filepath.Join(xdgCfg, "meshcore-tui") || DataDir() != filepath.Join(xdgData, "meshcore-tui") {
 		t.Errorf("XDG paths: %s %s", Dir(), DataDir())
 	}
 	goos = "windows"
 	t.Setenv("APPDATA", `C:\Users\sam\AppData\Roaming`)
 	t.Setenv("LOCALAPPDATA", `C:\Users\sam\AppData\Local`)
-	if Dir() != filepath.Join("/x/config", "meshcore-tui") {
+	if Dir() != filepath.Join(xdgCfg, "meshcore-tui") {
 		t.Errorf("XDG wins on Windows too: %s", Dir())
+	}
+	t.Setenv("XDG_CONFIG_HOME", "relative/config")
+	if Dir() != filepath.Join(`C:\Users\sam\AppData\Roaming`, "meshcore-tui") {
+		t.Errorf("relative XDG path should be ignored: %s", Dir())
 	}
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_DATA_HOME", "")

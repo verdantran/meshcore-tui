@@ -60,12 +60,12 @@ type chatsModel struct {
 	sigs       []pendingSig         // signatures waiting for their message
 	sigKeys    *sigKeyState         // v2 bindings and revocations; nil until first wanted
 	sigKeysRev int                  // bumped whenever sigKeys changes, so nameIndex rebuilds
-	unlock   *unlocking           // asking for the signing key's passphrase before a signed send
-	bindSent map[int]time.Time    // when our binding last went out on each channel
-	signFlip bool                 // ctrl+s: sign, or don't, against the channel's setting, for this message
-	pins     map[string]store.Pin // keys names are trusted to sign with; nil until read
-	pinsRev  int
-	order    []string // the demo's channel order, kept for the session (channelOrder)
+	unlock     *unlocking           // asking for the signing key's passphrase before a signed send
+	bindSent   map[int]time.Time    // when our binding last went out on each channel
+	signFlip   bool                 // ctrl+s: sign, or don't, against the channel's setting, for this message
+	pins       map[string]store.Pin // keys names are trusted to sign with; nil until read
+	pinsRev    int
+	order      []string // the demo's channel order, kept for the session (channelOrder)
 
 	filtered     int  // messages in the open conversation the filters hide or dim
 	showFiltered bool // show hidden messages, dimmed
