@@ -114,13 +114,21 @@ func decodeTile(data []byte) ([]mvtLayer, error) {
 		if len(data) > maxTile {
 			return nil, errors.New("a map tile unzipped to more than 32 MB")
 		}
+	} else if len(data) > maxTile {
+		return nil, errors.New("a map tile is larger than 32 MB")
 	}
 	p := pbuf{b: data}
 	var layers []mvtLayer
+	featuresLeft := maxTileFeatures
+	pointsLeft := maxTilePoints
 	for len(p.b) > 0 && p.err == nil {
 		key := p.varint()
 		if key>>3 == 3 && key&7 == 2 {
-			l, err := decodeLayer(p.bytes())
+			if len(layers) >= maxTileLayers {
+				p.bytes()
+				continue
+			}
+			l, err := decodeLayerBudget(p.bytes(), &featuresLeft, &pointsLeft)
 			if err != nil {
 				return nil, err
 			}
@@ -132,31 +140,67 @@ func decodeTile(data []byte) ([]mvtLayer, error) {
 	return layers, p.err
 }
 
-type rawFeature struct {
-	typ  featureType
-	tags []uint32
-	geom []uint32
+const (
+	maxTileLayers   = 64
+	maxLayerTable   = 32_768
+	maxValueLen     = 512
+	maxTileFeatures = 50_000
+	maxTilePoints   = 200_000
+	maxFeatureTags  = 32
+)
+
+func wantLayer(name string) bool {
+	switch name {
+	case "water", "waterway", "transportation", "place":
+		return true
+	}
+	return false
 }
 
 func decodeLayer(b []byte) (mvtLayer, error) {
+	f, pt := maxTileFeatures, maxTilePoints
+	return decodeLayerBudget(b, &f, &pt)
+}
+
+func decodeLayerBudget(b []byte, featuresLeft, pointsLeft *int) (mvtLayer, error) {
 	p := pbuf{b: b}
 	l := mvtLayer{Extent: 4096}
 	var keys []string
 	var values []any
-	var raws []rawFeature
+	var rawBytes [][]byte
 	for len(p.b) > 0 && p.err == nil {
 		key := p.varint()
 		switch {
 		case key == 1<<3|2:
-			l.Name = string(p.bytes())
+			nb := p.bytes()
+			if len(nb) > maxValueLen {
+				nb = nb[:maxValueLen]
+			}
+			l.Name = string(nb)
 		case key == 2<<3|2:
-			raws = append(raws, decodeFeature(p.bytes(), &p.err))
+			fb := p.bytes()
+			if len(rawBytes) < *featuresLeft {
+				rawBytes = append(rawBytes, fb)
+			}
 		case key == 3<<3|2:
-			keys = append(keys, string(p.bytes()))
+			kb := p.bytes()
+			if len(keys) < maxLayerTable {
+				if len(kb) > maxValueLen {
+					kb = kb[:maxValueLen]
+				}
+				keys = append(keys, string(kb))
+			}
 		case key == 4<<3|2:
-			values = append(values, decodeValue(p.bytes(), &p.err))
+			vb := p.bytes()
+			if len(values) < maxLayerTable {
+				values = append(values, decodeValue(vb, &p.err))
+			}
 		case key == 5<<3:
-			l.Extent = float64(p.varint())
+			ext := p.varint()
+			if ext == 0 {
+				return l, errTile
+			}
+			l.Extent = float64(ext)
 		default:
 			p.skip(key & 7)
 		}
@@ -164,17 +208,34 @@ func decodeLayer(b []byte) (mvtLayer, error) {
 	if p.err != nil {
 		return l, p.err
 	}
-	for _, r := range raws {
+	if !wantLayer(l.Name) {
+		return l, nil
+	}
+	for _, fb := range rawBytes {
+		if *featuresLeft <= 0 || *pointsLeft <= 0 {
+			break
+		}
+		*featuresLeft--
+		r := decodeFeature(fb, &p.err)
+		if p.err != nil {
+			return l, p.err
+		}
 		f := mvtFeature{Type: r.typ, Props: map[string]any{}}
-		for i := 0; i+1 < len(r.tags); i += 2 {
-			if int(r.tags[i]) < len(keys) && int(r.tags[i+1]) < len(values) {
+		for i := 0; i+1 < len(r.tags) && len(f.Props) < maxFeatureTags; i += 2 {
+			if uint64(r.tags[i]) < uint64(len(keys)) && uint64(r.tags[i+1]) < uint64(len(values)) {
 				f.Props[keys[r.tags[i]]] = values[r.tags[i+1]]
 			}
 		}
-		f.Parts, f.Outer = geometry(r.geom, r.typ)
+		f.Parts, f.Outer = geometryLimit(r.geom, r.typ, pointsLeft)
 		l.Features = append(l.Features, f)
 	}
 	return l, nil
+}
+
+type rawFeature struct {
+	typ  featureType
+	tags []uint32
+	geom []uint32
 }
 
 func decodeFeature(b []byte, err *error) rawFeature {
@@ -206,7 +267,11 @@ func decodeValue(b []byte, err *error) any {
 		key := p.varint()
 		switch key {
 		case 1<<3 | 2:
-			v = string(p.bytes())
+			sb := p.bytes()
+			if len(sb) > maxValueLen {
+				sb = sb[:maxValueLen]
+			}
+			v = string(sb)
 		case 2<<3 | 5:
 			if b := p.fixed(4); b != nil {
 				v = float64(math.Float32frombits(binary.LittleEndian.Uint32(b)))
@@ -236,6 +301,11 @@ func decodeValue(b []byte, err *error) any {
 
 // geometry runs the tile's drawing commands: MoveTo, LineTo and ClosePath with zigzag-encoded deltas.
 func geometry(cmds []uint32, typ featureType) ([][]tilePoint, []bool) {
+	limit := maxTilePoints
+	return geometryLimit(cmds, typ, &limit)
+}
+
+func geometryLimit(cmds []uint32, typ featureType, pointsLeft *int) ([][]tilePoint, []bool) {
 	var parts [][]tilePoint
 	var cur []tilePoint
 	var x, y int32
@@ -252,10 +322,11 @@ func geometry(cmds []uint32, typ featureType) ([][]tilePoint, []bool) {
 		switch id {
 		case 1, 2:
 			for range count {
-				if i+1 >= len(cmds) {
+				if i+1 >= len(cmds) || *pointsLeft <= 0 {
 					flush()
 					return parts, outers(parts, typ)
 				}
+				*pointsLeft--
 				x += zz(cmds[i])
 				y += zz(cmds[i+1])
 				i += 2

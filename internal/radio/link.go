@@ -56,7 +56,9 @@ type Link struct {
 	raw            sdkTransport
 	client         *client.Client
 	events         chan Event
+	cancelMu       sync.Mutex
 	cancel         context.CancelFunc
+	closed         bool
 	closeOnce      sync.Once
 	slots          atomic.Int32 // how many channels the radio holds, from DEVICE_QUERY
 	waiting        chan struct{}
@@ -107,8 +109,12 @@ func (l *Link) Transport() string    { return l.kind }
 func (l *Link) Close() error {
 	var err error
 	l.closeOnce.Do(func() {
-		if l.cancel != nil {
-			l.cancel()
+		l.cancelMu.Lock()
+		l.closed = true
+		cancel := l.cancel
+		l.cancelMu.Unlock()
+		if cancel != nil {
+			cancel()
 		}
 		close(l.done)
 		err = l.client.Close()
@@ -196,7 +202,15 @@ func (l *Link) pump() {
 }
 
 func (l *Link) Start(ctx context.Context) {
-	ctx, l.cancel = context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(ctx)
+	l.cancelMu.Lock()
+	if l.closed {
+		l.cancelMu.Unlock()
+		cancel()
+		return
+	}
+	l.cancel = cancel
+	l.cancelMu.Unlock()
 	l.registerPushes()
 	go l.refresher(ctx)
 	l.raw.SetDisconnectHandler(func() { l.emit(Lost{Err: errors.New("connection dropped")}) })

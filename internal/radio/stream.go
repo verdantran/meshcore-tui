@@ -72,7 +72,7 @@ func serialStream(port string) *stream {
 
 func tcpStream(addr string) *stream {
 	return newStream(func(ctx context.Context) (io.ReadWriteCloser, error) {
-		var d net.Dialer
+		d := net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 		c, err := d.DialContext(ctx, "tcp", addr)
 		if err != nil {
 			return nil, err
@@ -81,7 +81,10 @@ func tcpStream(addr string) *stream {
 	})
 }
 
-// pacedConn makes TCP reads return every readInterval, as the serial port does, so stale frames are noticed.
+const writeTimeout = 5 * time.Second
+
+// pacedConn makes TCP reads return every readInterval, as the serial port does, so stale frames are noticed,
+// and bounds writes so a stalled peer can't wedge outbound commands indefinitely.
 type pacedConn struct{ net.Conn }
 
 func (c pacedConn) Read(b []byte) (int, error) {
@@ -91,6 +94,11 @@ func (c pacedConn) Read(b []byte) (int, error) {
 		err = nil
 	}
 	return n, err
+}
+
+func (c pacedConn) Write(b []byte) (int, error) {
+	c.SetWriteDeadline(time.Now().Add(writeTimeout))
+	return c.Conn.Write(b)
 }
 
 func (s *stream) SetResponseHandler(h func(companion.Response)) { s.set(func() { s.onResp = h }) }
@@ -113,6 +121,11 @@ func (s *stream) Connect(ctx context.Context) error {
 		return err
 	}
 	s.mu.Lock()
+	if s.ctx.Err() != nil {
+		s.mu.Unlock()
+		c.Close()
+		return s.ctx.Err()
+	}
 	s.conn = c
 	s.mu.Unlock()
 	go s.dispatch()
@@ -185,6 +198,7 @@ func (s *stream) readLoop(c io.ReadWriteCloser) {
 	for {
 		err := s.read(c)
 		if s.ctx.Err() != nil {
+			c.Close()
 			return
 		}
 		s.mu.Lock()

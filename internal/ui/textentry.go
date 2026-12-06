@@ -27,7 +27,7 @@ func (m *Model) typing() bool {
 	switch m.tab {
 	case 0:
 		c := &m.chats
-		return c.writing || c.filtering || c.chanStage != chanNone || c.board != nil && c.board.typing
+		return c.writing || c.filtering || c.chanStage != chanNone || c.unlock != nil || (c.form != nil && c.form.field == 1) || c.board != nil && c.board.typing
 	case 1:
 		return m.contacts.filtering || m.contacts.overlay == importOverlay || m.contacts.overlay == placeOverlay
 	case 3:
@@ -40,7 +40,7 @@ func (m *Model) typing() bool {
 		}
 		return a.opened && a.pane == paneConsole
 	case 5:
-		return m.device.prompt == devEdit || m.device.prompt == devConfirm || m.device.prompt == devRestorePath
+		return m.device.prompt == devEdit || m.device.prompt == devConfirm || m.device.prompt == devRestorePath || m.device.prompt == devConsole
 	}
 	return false
 }
@@ -58,7 +58,7 @@ func (m *Model) confirming() bool {
 		return m.chats.chanStage == chanRemove || m.chats.chanStage == chanShare
 	case 1:
 		switch m.contacts.overlay {
-		case shareOverlay, removeOverlay, pruneOverlay, importConfirmOverlay:
+		case shareOverlay, removeOverlay, removeManyOverlay, pruneOverlay, importConfirmOverlay:
 			return true
 		}
 	case 4:
@@ -94,6 +94,9 @@ func (m *Model) cancelConfirm() {
 func (m *Model) typeText(text string) tea.Cmd {
 	var cmds []tea.Cmd
 	for _, r := range text {
+		if !m.typing() || m.confirming() {
+			break
+		}
 		k := tea.KeyPressMsg{Code: r, Text: string(r)}
 		switch {
 		case r == ' ' || r == '\n' || r == '\r' || r == '\t':
@@ -101,21 +104,26 @@ func (m *Model) typeText(text string) tea.Cmd {
 		case unicode.IsControl(r) || r == utf8.RuneError:
 			continue
 		}
-		cmd, _ := m.key(k)
+		cmd, quit := m.key(k)
 		cmds = append(cmds, cmd)
+		if quit {
+			break
+		}
 	}
 	return tea.Batch(cmds...)
 }
 
 // paste puts pasted text into the field with the keyboard. In Chats, pasting with nowhere to type starts a
-// message with it.
+// message with it (only when no overlay or board mode will intercept the keys).
 func (m *Model) paste(text string) tea.Cmd {
 	if !m.pal.open && m.confirming() {
 		m.cancelConfirm()
 		m.addLog(m.now, "PASTE  dropped, and the question cancelled: answer it with a key", radio.ToneWarn)
 		return nil
 	}
-	if !m.typing() && m.phase == phaseMain && m.tab == 0 && len(m.chats.infos) > 0 && m.chats.chanStage == chanNone {
+	boardFocused := m.boardShown() && !m.chats.board.chat && !m.chats.board.idle
+	if !m.typing() && m.phase == phaseMain && m.tab == 0 && len(m.chats.infos) > 0 &&
+		m.chats.chanStage == chanNone && !m.chats.filtersOpen && !boardFocused && !m.help && !m.paneKey && !m.chats.onAdd {
 		m.chats.reading, m.chats.writing = false, true
 	}
 	if !m.typing() {
@@ -139,6 +147,7 @@ func (m *Model) copyText(text string) tea.Cmd {
 func (m *Model) copySecret(text string) tea.Cmd {
 	cmd := m.copyText(text)
 	gen := m.clipGen
+	m.secretClipGen = gen
 	return tea.Batch(cmd, tea.Tick(secretClipFor, func(time.Time) tea.Msg { return clipClearMsg{gen} }))
 }
 

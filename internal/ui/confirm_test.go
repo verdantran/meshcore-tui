@@ -260,8 +260,8 @@ func TestPrivateKeyCopyAndPin(t *testing.T) {
 	}
 	h.moveTo("pin")
 	h.key(tea.KeyEnter)
-	if !strings.Contains(h.screen(), "246810") {
-		t.Error("the PIN shows while it's edited")
+	if strings.Contains(h.screen(), "246810") {
+		t.Error("the current PIN must stay hidden when editing")
 	}
 	h.key(tea.KeyEscape)
 

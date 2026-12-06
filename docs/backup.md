@@ -34,7 +34,7 @@ Nothing changes on your radio until you pick what to restore. The checklist show
 - **Existing channels and contacts are never overwritten.** Only missing ones are added, with new channels placed into free slots.
 - **Misleading channels are skipped**, and the screen explains why (for example a `#hashtag` channel whose secret doesn't match its name, or a private channel with an easily guessable secret).
 - **Changing radio settings means you'll only hear radios using the same settings**, just like editing them by hand.
-- **Restoring a private key replaces the radio's identity.** Other radios will see it as the restored identity, and the radio's previous key is lost unless backed up. The app updates its saved trust record automatically so it won't flag the radio as unfamiliar next time you connect.
+- **Restoring a private key replaces the radio's identity.** Other radios will see it as the restored identity, and the radio's previous key is lost unless backed up. The app clears the old saved trust key so it won't flag the radio as unfamiliar when it reconnects — on USB (or if a Bluetooth radio reconnects before you quit) the new key is trusted automatically; if you quit before a Bluetooth radio reconnects, run `:radio trust` once on next connect.
 
 Each chosen section is sent to the radio in order, with the private key last. If one step fails, the rest still continue and the log notes what failed.
 

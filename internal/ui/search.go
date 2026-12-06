@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"golang.org/x/text/unicode/norm"
@@ -19,6 +20,7 @@ import (
 	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/store"
 	"github.com/verdantran/meshcore-tui/internal/theme"
+	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
 
 // fold is text as a filter compares it: lower case, without accents, so "zoe" finds "Zoë" whether the ë
@@ -186,12 +188,14 @@ func (m *Model) searchLines(w, rows int) []string {
 	start := max(s.sel-(rows-3)/2, 0)
 	for i := start; i < len(s.results) && len(out) < rows; i++ {
 		r := s.results[i]
-		where := m.chat.Title(r.Convo)
+		where := untrusted.Line(m.chat.Title(r.Convo))
+		sender := untrusted.Line(r.Sender)
+		text := untrusted.Line(r.Text)
 		line := th.Fg(th.Dim, false).Render(r.RecvAt.Local().Format("02 Jan 15:04")+"  ") +
 			th.Fg(th.Cyan, false).Render(col(where, 14)) + " " +
-			th.Fg(th.Muted, true).Render(r.Sender+": ") + m.highlight(r.Text, s.query.text, th.Text, nil)
+			th.Fg(th.Muted, true).Render(sender+": ") + m.highlight(text, s.query.text, th.Text, nil)
 		if i == s.sel {
-			out = append(out, th.Fg(th.Magenta, true).Render("▌")+m.raised(fit(" "+plainResult(r, where), w-1)))
+			out = append(out, th.Fg(th.Magenta, true).Render("▌")+m.raised(fit(" "+plainResult(r, where, sender, text), w-1)))
 			continue
 		}
 		out = append(out, " "+line)
@@ -200,8 +204,8 @@ func (m *Model) searchLines(w, rows int) []string {
 }
 
 // plainResult is a result row without colour, for drawing on the raised selection fill.
-func plainResult(r store.Message, where string) string {
-	return r.RecvAt.Local().Format("02 Jan 15:04") + "  " + col(where, 14) + " " + r.Sender + ": " + r.Text
+func plainResult(r store.Message, where, sender, text string) string {
+	return r.RecvAt.Local().Format("02 Jan 15:04") + "  " + col(where, 14) + " " + sender + ": " + text
 }
 
 type span struct {
@@ -214,15 +218,7 @@ func (m *Model) highlight(line, query string, base theme.RGB, marks []emph) stri
 	th := m.th
 	var spans []span
 	if q := strings.ToLower(strings.TrimSpace(query)); q != "" {
-		lower := strings.ToLower(line)
-		for i := 0; ; {
-			j := strings.Index(lower[i:], q)
-			if j < 0 {
-				break
-			}
-			spans = append(spans, span{i + j, i + j + len(q), 0})
-			i += j + len(q)
-		}
+		spans = append(spans, matchSpans(line, q)...)
 	}
 	self := ""
 	if m.chat != nil {
@@ -239,8 +235,8 @@ func (m *Model) highlight(line, query string, base theme.RGB, marks []emph) stri
 	var b strings.Builder
 	pos := 0
 	for _, sp := range spans {
-		if sp.start < pos {
-			continue // overlaps a span already drawn
+		if sp.start < pos || sp.end < sp.start || sp.end > len(line) {
+			continue // overlaps a span already drawn, or out of bounds
 		}
 		b.WriteString(emphRender(th, base, line[pos:sp.start], marksIn(marks, pos, sp.start)))
 		seg := line[sp.start:sp.end]
@@ -256,6 +252,55 @@ func (m *Model) highlight(line, query string, base theme.RGB, marks []emph) stri
 	}
 	b.WriteString(emphRender(th, base, line[pos:], marksIn(marks, pos, len(line))))
 	return b.String()
+}
+
+// matchSpans finds case-insensitive matches of an already-lowercased query q in line, returning valid
+// UTF-8 byte spans in the original line even when strings.ToLower changes a rune's byte length (e.g. İ).
+func matchSpans(line, q string) []span {
+	ascii := true
+	for i := 0; i < len(line); i++ {
+		if line[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	var spans []span
+	if ascii {
+		lower := strings.ToLower(line)
+		for i := 0; ; {
+			j := strings.Index(lower[i:], q)
+			if j < 0 {
+				return spans
+			}
+			spans = append(spans, span{i + j, i + j + len(q), 0})
+			i += j + len(q)
+		}
+	}
+	var low strings.Builder
+	low.Grow(len(line))
+	startOf := make([]int, 0, len(line))
+	endOf := make([]int, 0, len(line))
+	for i := 0; i < len(line); {
+		r, sz := utf8.DecodeRuneInString(line[i:])
+		lr := strings.ToLower(string(r))
+		end := i + sz
+		low.WriteString(lr)
+		for range len(lr) {
+			startOf = append(startOf, i)
+			endOf = append(endOf, end)
+		}
+		i = end
+	}
+	lower := low.String()
+	for i := 0; ; {
+		j := strings.Index(lower[i:], q)
+		if j < 0 {
+			return spans
+		}
+		at := i + j
+		spans = append(spans, span{startOf[at], endOf[at+len(q)-1], 0})
+		i = at + len(q)
+	}
 }
 
 // fileName keeps a conversation's name to what's safe in a file name: letters, digits, - and _. Names come

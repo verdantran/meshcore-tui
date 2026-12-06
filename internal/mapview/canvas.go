@@ -36,6 +36,7 @@ type Canvas struct {
 }
 
 func NewCanvas(w, h int, bg theme.RGB) *Canvas {
+	w, h = max(w, 0), max(h, 0)
 	c := &Canvas{W: w, H: h, cells: make([]cell, w*h), dirty: make([]bool, h)}
 	for i := range c.cells {
 		c.cells[i].bg = bg

@@ -63,9 +63,13 @@ func (m *Model) hideLike(msg store.Message, bySender bool) {
 		m.addLog(m.now, "FILTER  only channel messages from others can be filtered", radio.ToneInfo)
 		return
 	}
-	pattern, match := "^"+regexp.QuoteMeta(msg.Sender)+"$", "sender"
+	pattern, match := "^"+regexp.QuoteMeta(untrusted.Name(msg.Sender))+"$", "sender"
 	if !bySender {
-		pattern, match = regexp.QuoteMeta(strings.Join(strings.Fields(msg.Text), " ")), "text"
+		words := strings.Fields(msg.Text)
+		for i, w := range words {
+			words[i] = regexp.QuoteMeta(w)
+		}
+		pattern, match = strings.Join(words, `\s+`), "text"
 	}
 	m.openFilters()
 	m.openForm(-1, filter.Rule{Pattern: pattern, Match: match})
@@ -95,11 +99,11 @@ func (m *Model) previewForm() {
 	r := f.rule()
 	f.bad, f.preview = false, ""
 	if r.Pattern == "" {
-		f.preview = "Type a regular expression; (?i) at the start ignores case."
+		f.preview = "Type a word, phrase, or pattern (start with (?i) to ignore capitals)."
 		return
 	}
 	if err := r.Check(); err != nil {
-		f.bad, f.preview = true, "✗ "+strings.TrimPrefix(err.Error(), "error parsing regexp: ")
+		f.bad, f.preview = true, "✗ Invalid pattern: "+strings.TrimPrefix(err.Error(), "error parsing regexp: ")
 		return
 	}
 	cur, ok := m.selectedConvo()
@@ -118,7 +122,11 @@ func (m *Model) previewForm() {
 			n++
 		}
 	}
-	f.preview = fmt.Sprintf("✓ catches %d of the last %d messages in %s", n, of, cur.Title)
+	if of == 0 {
+		f.preview = fmt.Sprintf("✓ valid pattern (no messages from others in %s yet)", cur.Title)
+		return
+	}
+	f.preview = fmt.Sprintf("✓ would catch %d of the last %s in %s", n, plural(of, "message"), cur.Title)
 }
 
 // formKey takes every key while the form is open.
@@ -139,7 +147,7 @@ func (m *Model) formKey(s string) {
 		}
 		rules := m.filterRules()
 		if rules == nil {
-			m.fail("FILTER  there's no config file to keep filters in")
+			m.fail("FILTER  filters can't be saved without a config file")
 			return
 		}
 		r := f.rule()
@@ -206,7 +214,8 @@ func (m *Model) formLines(inner int) []string {
 	if f.field == 1 {
 		pattern = f.pattern.render(th, inner-12, false)
 	}
-	what := map[string]string{"sender": "the sender's name", "text": "the message text", "line": "name: text, the whole line"}[f.match]
+	what := map[string]string{"sender": "the sender's name", "text": "the message text", "line": "sender and text (name: text)"}[f.match]
+	effect := map[string]string{"hide": "hide from chat, no alerts", "dim": "keep faded in chat, no alerts"}[f.action]
 	col := th.Green
 	if f.bad {
 		col = th.Red
@@ -220,7 +229,7 @@ func (m *Model) formLines(inner int) []string {
 	return []string{
 		label(0, "Match    ") + choices(0, []string{"sender", "text", "line"}, f.match) + th.Paint(th.Dim, false, "  "+what),
 		label(1, "Pattern  ") + pattern,
-		label(2, "Then     ") + choices(2, []string{"hide", "dim"}, f.action),
+		label(2, "Then     ") + choices(2, []string{"hide", "dim"}, f.action) + th.Paint(th.Dim, false, "  "+effect),
 		"",
 		th.Paint(col, false, clip(f.preview, inner)),
 		"",
@@ -243,9 +252,9 @@ func actionName(r filter.Rule) string {
 }
 
 func ruleText(i int, r filter.Rule) string {
-	s := fmt.Sprintf("%d  %s %s /%s/", i+1, actionName(r), matchName(r), r.Pattern)
+	s := fmt.Sprintf("%d  %s %s /%s/", i+1, actionName(r), matchName(r), untrusted.Line(r.Pattern))
 	if len(r.Channels) > 0 {
-		s += " in " + strings.Join(r.Channels, ", ")
+		s += " in " + untrusted.Line(strings.Join(r.Channels, ", "))
 	}
 	if r.Off {
 		s += " · off"
@@ -284,7 +293,7 @@ func parseRule(r *filter.Rule, a []string) error {
 
 func filterCommand() command {
 	return command{name: "filter", args: "[add|dim|edit|on|off|remove|show] …",
-		help: "spam filters: alone, opens the list (F on Chats); add [sender|text|line] <regex> hides matches, dim dims them, edit|on|off|remove <n> change one, show shows hidden messages",
+		help: "manage spam filters (or press F in Chats); add/dim [sender|text|line] <pattern>, edit|on|off|remove <number>, or show to view hidden messages",
 		run: func(m *Model, a []string) error {
 			if len(a) == 0 || a[0] == "list" {
 				m.openFilters()
@@ -296,12 +305,12 @@ func filterCommand() command {
 			}
 			rules := m.filterRules()
 			if rules == nil {
-				return fmt.Errorf("there's no config file to keep filters in")
+				return fmt.Errorf("filters can't be saved without a config file")
 			}
 			number := func(s string) (int, error) {
 				n, err := strconv.Atoi(s)
 				if err != nil || n < 1 || n > len(*rules) {
-					return 0, fmt.Errorf("no filter %s; F on Chats lists them, numbered", s)
+					return 0, fmt.Errorf("no filter numbered %s — press F in Chats to see your numbered filters", s)
 				}
 				return n - 1, nil
 			}
@@ -319,7 +328,7 @@ func filterCommand() command {
 				m.addLog(m.now, "FILTER ADDED  "+ruleText(len(*rules)-1, r), radio.ToneOK)
 			case "edit":
 				if len(a) < 3 {
-					return fmt.Errorf("filter edit takes a rule's number and its new pattern")
+					return fmt.Errorf("give a filter number and its new pattern, e.g. :filter edit 1 buy now")
 				}
 				i, err := number(a[1])
 				if err != nil {
@@ -333,7 +342,7 @@ func filterCommand() command {
 				m.addLog(m.now, "FILTER CHANGED  "+ruleText(i, r), radio.ToneOK)
 			case "on", "off", "remove":
 				if len(a) != 2 {
-					return fmt.Errorf("filter %s takes a rule's number", a[0])
+					return fmt.Errorf("give a filter number, e.g. :filter %s 1", a[0])
 				}
 				i, err := number(a[1])
 				if err != nil {
@@ -347,7 +356,7 @@ func filterCommand() command {
 					m.addLog(m.now, "FILTER "+strings.ToUpper(a[0])+"  "+ruleText(i, (*rules)[i]), radio.ToneInfo)
 				}
 			default:
-				return fmt.Errorf("filter takes add, dim, edit, on, off, remove or show")
+				return fmt.Errorf("unknown action — use add, dim, edit, on, off, remove, or show")
 			}
 			m.filtersChanged()
 			return nil
@@ -360,9 +369,9 @@ func (m *Model) toggleFiltered() {
 	c.showFiltered = !c.showFiltered
 	m.refreshChats()
 	if c.showFiltered {
-		m.addLog(m.now, "FILTERED  shown, dimmed", radio.ToneInfo)
+		m.addLog(m.now, "SPAM FILTERS  showing filtered messages (dimmed)", radio.ToneInfo)
 	} else {
-		m.addLog(m.now, "FILTERED  hidden", radio.ToneInfo)
+		m.addLog(m.now, "SPAM FILTERS  hiding filtered messages", radio.ToneInfo)
 	}
 }
 
@@ -414,7 +423,7 @@ func (m *Model) filtersKey(s string) (tea.Cmd, bool) {
 			r.Action = map[string]string{"hide": "dim", "dim": ""}[actionName(*r)]
 			m.filtersChanged()
 		case "x":
-			m.ask(fmt.Sprintf("Remove filter %d, /%s/?", i+1, r.Pattern), "remove", func() tea.Cmd {
+			m.ask(fmt.Sprintf("Remove spam filter %d (%q)?", i+1, r.Pattern), "remove", func() tea.Cmd {
 				*rules = slices.Delete(*rules, i, i+1)
 				m.filtersChanged()
 				return nil
@@ -445,11 +454,11 @@ func (m *Model) overlayFilters(lines []string) {
 		}
 		body = m.formLines(inner)
 	case rules == nil || len(*rules) == 0:
-		body = append(body, th.Paint(th.Muted, false, "No filters yet. Filters hide or dim channel messages that match"),
-			th.Paint(th.Muted, false, "a regular expression, such as spam."),
+		body = append(body, th.Paint(th.Muted, false, "No filters yet. Filters hide or dim unwanted channel messages —"),
+			th.Paint(th.Muted, false, "type a word, phrase, or name to match (regex patterns work too)."),
 			"",
 			th.Paint(th.Text, false, "Press n to add one. Or select a message in a channel (→) and press"),
-			th.Paint(th.Text, false, "h to hide its sender, or H to hide messages like it."))
+			th.Paint(th.Text, false, "h to hide its sender, or H to hide similar messages."))
 	default:
 		for i, r := range *rules {
 			mark, col := "●", th.Green
@@ -458,11 +467,11 @@ func (m *Model) overlayFilters(lines []string) {
 			}
 			where := "every channel"
 			if len(r.Channels) > 0 {
-				where = strings.Join(r.Channels, ", ")
+				where = untrusted.Line(strings.Join(r.Channels, ", "))
 			}
 			head := fmt.Sprintf("%2d %s %-4s %-6s ", i+1, mark, actionName(r), matchName(r))
 			tail := "  " + where
-			pat := clip("/"+r.Pattern+"/", max(inner-visibleWidth(head)-visibleWidth(tail)-2, 8))
+			pat := clip("/"+untrusted.Line(r.Pattern)+"/", max(inner-visibleWidth(head)-visibleWidth(tail)-2, 8))
 			row := th.Paint(col, false, head) + th.Paint(th.Text, !r.Off, pat) + th.Paint(th.Dim, false, tail)
 			if i == c.filterSel {
 				row = th.Paint(th.Magenta, true, "▶") + row

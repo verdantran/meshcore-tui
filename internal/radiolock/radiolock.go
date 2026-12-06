@@ -6,9 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"os"
+	"net"
 	"path/filepath"
 	"strings"
+
+	"github.com/verdantran/meshcore-tui/internal/privfile"
 )
 
 // ErrInUse is another copy of the app connected to the same radio.
@@ -20,16 +22,21 @@ var errHeld = errors.New("held")
 // system's, so it goes with the process if that ends without releasing it. Where the system can't lock,
 // connecting goes ahead.
 func Claim(dir, kind, addr string) (release func(), err error) {
-	if kind == "USB" {
+	switch kind {
+	case "USB":
 		if real, err := filepath.EvalSymlinks(addr); err == nil {
 			addr = real // /dev/serial/by-id names point at the same port
 		}
+	case "TCP":
+		if _, _, err := net.SplitHostPort(addr); err != nil {
+			addr = net.JoinHostPort(strings.Trim(addr, "[]"), "5000")
+		}
 	}
 	sum := sha256.Sum256([]byte(kind + "\x00" + strings.ToLower(addr)))
-	if os.MkdirAll(dir, 0o700) != nil {
+	if privfile.Dir(dir) != nil {
 		return func() {}, nil
 	}
-	f, err := os.OpenFile(filepath.Join(dir, hex.EncodeToString(sum[:8])+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := openLock(filepath.Join(dir, hex.EncodeToString(sum[:8])+".lock"))
 	if err != nil {
 		return func() {}, nil
 	}

@@ -75,32 +75,32 @@ Saved radios appear as `[[devices]]` entries in `config.toml`; it's easiest to m
 
 ### Spam filters
 
-Filters hide or dim channel messages that match a regular expression ([Go's syntax](https://pkg.go.dev/regexp/syntax)). A filtered message is still saved, but it's left out of the conversation, the unread counts, notifications and mentions, and the conversation's header counts them (`3 filtered`). Direct messages and your own messages are never filtered.
+Spam filters let you hide or dim unwanted channel messages by matching words, phrases, or sender names. Plain text works as-is, and regular expressions ([Go's syntax](https://pkg.go.dev/regexp/syntax)) are also supported if you want more flexible matching. A filtered message is still saved, but it stays out of unread counts, notifications, and mentions, and the channel header shows how many were filtered (`3 filtered`). Direct messages and your own messages are never filtered.
 
-**To manage them, press `F` in Chats** (or run `:filter`). The Spam filters panel lists every rule, and takes these keys:
+**To manage them, press `F` in Chats** (or run `:filter`). The Spam filters panel lists every rule, with these shortcuts:
 
 | Key | Does |
 |---|---|
 | `n` | add a rule |
 | `e` or `enter` | edit the selected rule |
 | `space` | switch the selected rule on or off |
-| `d` | make it hide or dim |
+| `d` | switch between hiding and dimming |
 | `x` | remove it (asks first) |
-| `s` | show the hidden messages in the open channel, dimmed and marked `filtered`, or hide them again |
+| `s` | show hidden messages in the open channel (faded and marked `filtered`), or hide them again |
 
-Adding or editing a rule opens a form in the panel. `tab` moves between its three fields:
+Adding or editing a rule opens a form inside the panel. `tab` moves between its three fields:
 
-- **Match**: what the pattern is tried against, `sender` (the name), `text`, or `line` (`name: text`). `←` `→` change it.
-- **Pattern**: the regular expression. `(?i)` at the start ignores case.
-- **Then**: `hide` or `dim`.
+- **Match**: what to check — `sender` (the sender's name), `text` (the message wording), or `line` (both name and message as `name: text`). Use `←` `→` to switch.
+- **Pattern**: the word, phrase, or pattern to match (put `(?i)` at the start to ignore capital letters).
+- **Then**: `hide` (leave out of chat, no alerts) or `dim` (keep faded in chat, no alerts).
 
-Under the fields, the form says whether the pattern is valid, and how many of the open channel's recent messages it would catch. `enter` saves, and `esc` goes back to the list.
+Below the fields, the form tells you if the pattern is valid and how many recent messages in the open channel it would catch. Press `enter` to save, or `esc` to go back to the list.
 
-**To add one from a message,** select a channel message (`→`) and press `h` to hide its sender, or `H` to hide messages like it. The form opens with the rule already written, so you can loosen or tighten it before saving. In the demo, Spam bot posts on Public now and then, to try one on.
+**To add a rule from a message,** select a channel message (`→`) and press `h` to hide its sender, or `H` to hide similar messages. The form opens pre-filled so you can tweak the rule before saving. In `--demo`, Spam bot posts on Public from time to time so you can try this out.
 
-The command line can do the same: `:filter add text (?i)buy now` hides messages whose text matches; `sender` matches the name instead, and `line` (the default) matches `name: text`. `:filter dim …` dims instead of hiding, and `:filter edit 2 …`, `:filter on 2`, `:filter off 2` and `:filter remove 2` change rule 2.
+You can also manage filters from the `:` command bar: `:filter add text (?i)buy now` hides messages containing "buy now" (ignoring capitals); `sender` matches the name instead, and `line` (the default) matches `name: text`. `:filter dim …` dims instead of hiding, and `:filter edit 2 …`, `:filter on 2`, `:filter off 2`, and `:filter remove 2` update rule 2.
 
-On the command line, a run of spaces becomes one space in the pattern, so match spaces there with `\s` or `\s+`. Rules are saved in `config.toml`, where they can also be limited to some channels:
+On the command line, multiple spaces collapse into one space in the pattern, so match spaces with `\s` or `\s+` if needed. Rules are saved in `config.toml`, where you can also limit a rule to specific channels:
 
 ```toml
 [[messages.filters]]
@@ -115,7 +115,7 @@ action = "dim"                 # hide (the default) | dim
 off = false
 ```
 
-A sender's name is whatever they chose to call themselves, so a filter on a name stops a stuck or misbehaving node well, and a determined spammer, who can change name, less well. Names are matched after invisible characters are removed, so they can't be used to slip past a rule.
+Because anyone can change their display name, filtering by sender name works well for a stuck or noisy node, while filtering by message wording works better against someone who keeps changing names. Invisible characters are stripped from names before matching, so they can't be used to slip past a filter.
 
 ### Desktop notifications
 

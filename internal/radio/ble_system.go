@@ -81,7 +81,7 @@ func (s *systemAdapter) connect(ctx context.Context, addr string, notify func([]
 	}
 	params := bluetooth.ConnectionParams{ConnectionTimeout: bluetooth.NewDuration(bleConnectTimeout)}
 	dev, err := s.a.Connect(address, params)
-	if err != nil {
+	if err != nil && ctx.Err() == nil {
 		// The system may not know the radio yet, as after a restart: find it, then try again.
 		if found, ok := s.find(ctx, addr); ok {
 			dev, err = s.a.Connect(found, params)
@@ -91,7 +91,14 @@ func (s *systemAdapter) connect(ctx context.Context, addr string, notify func([]
 		return nil, err
 	}
 	key := strings.ToUpper(addr)
-	p := &systemPeer{dev: dev, dropped: dropped, forget: func() { s.mu.Lock(); delete(s.peers, key); s.mu.Unlock() }}
+	var p *systemPeer
+	p = &systemPeer{dev: dev, dropped: dropped, forget: func() {
+		s.mu.Lock()
+		if s.peers[key] == p {
+			delete(s.peers, key)
+		}
+		s.mu.Unlock()
+	}}
 	s.mu.Lock()
 	s.peers[key] = p
 	s.mu.Unlock()
@@ -110,8 +117,10 @@ func (s *systemAdapter) scan(ctx context.Context, found func(BLEDevice)) error {
 	s.scanMu.Lock()
 	defer s.scanMu.Unlock()
 	done := make(chan struct{})
-	defer close(done)
+	stopped := make(chan struct{})
+	defer func() { close(done); <-stopped }()
 	go func() {
+		defer close(stopped)
 		select {
 		case <-ctx.Done():
 		case <-done:
@@ -136,28 +145,59 @@ func (s *systemAdapter) scan(ctx context.Context, found func(BLEDevice)) error {
 
 // find scans for one radio by its address.
 func (s *systemAdapter) find(ctx context.Context, addr string) (bluetooth.Address, bool) {
+	if ctx.Err() != nil {
+		return bluetooth.Address{}, false
+	}
 	s.scanMu.Lock()
 	defer s.scanMu.Unlock()
+	if ctx.Err() != nil {
+		return bluetooth.Address{}, false
+	}
 	ctx, cancel := context.WithTimeout(ctx, bleFindTimeout)
 	defer cancel()
+	done := make(chan struct{})
 	stopped := make(chan struct{})
-	defer func() { <-stopped }() // so the timeout can't stop a later scan
+	defer func() { close(done); <-stopped }() // so the stopper finishes before scanMu unlocks
+	var stopMu sync.Mutex
+	stoppedScan := false
+	stopScan := func() error {
+		stopMu.Lock()
+		defer stopMu.Unlock()
+		if stoppedScan {
+			return nil
+		}
+		err := s.a.StopScan()
+		if err == nil {
+			stoppedScan = true
+		}
+		return err
+	}
 	go func() {
-		<-ctx.Done()
-		s.a.StopScan()
-		close(stopped)
+		defer close(stopped)
+		select {
+		case <-ctx.Done():
+		case <-done:
+			return
+		}
+		// The scan may not have started yet when ctx ends, so keep asking until it stops.
+		for stopScan() != nil {
+			select {
+			case <-done:
+				return
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
 	}()
 	hit := make(chan bluetooth.Address, 1)
-	s.a.Scan(func(a *bluetooth.Adapter, r bluetooth.ScanResult) {
+	s.a.Scan(func(_ *bluetooth.Adapter, r bluetooth.ScanResult) {
 		if strings.EqualFold(r.Address.String(), addr) {
 			select {
 			case hit <- r.Address:
-				a.StopScan()
+				stopScan()
 			default:
 			}
 		}
 	})
-	cancel()
 	select {
 	case h := <-hit:
 		return h, true

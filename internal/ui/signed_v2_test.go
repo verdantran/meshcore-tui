@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -247,6 +248,62 @@ func TestSignedV2Attacks(t *testing.T) {
 	// A month without hearing the binding, the radio's own signature counts again.
 	if !h.m.hasV2(zedRadio.pub) {
 		t.Fatal("zed's radio should have a live binding")
+	}
+
+	// Pinning Zed's v2 key flags a message signed with that key under another name.
+	h.m.pin("Zed", zedKey.pub)
+	h.clk.t = h.clk.t.Add(time.Minute)
+	ts := h.say(idx, "Mallory", "impersonated")
+	h.datagram(idx, zedKey.datagramV2(zedRadio.pub, "#bristol", ts, "impersonated"))
+	if badge, _, _ := h.m.sigVerdict(h.lastMessage()); !strings.Contains(badge, "signed with Zed's key") {
+		t.Errorf("v2 key under another name = %q", badge)
+	}
+
+	// Revoking Zed's v2 key turns previously stored SigValid messages into cancelled key,
+	// and blocks pinning the revoked key.
+	prevValid := h.lastMessage()
+	h.datagram(idx, zedKey.revocation(now()))
+	if badge, _, _ := h.m.sigVerdict(prevValid); !strings.Contains(badge, "cancelled key") {
+		t.Errorf("previously valid message after revocation = %q", badge)
+	}
+	h.m.pinPicked(prevValid)
+	if !strings.Contains(plainLog(h), "cancelled by its owner") {
+		t.Errorf("pinPicked should refuse revoked key:\n%s", plainLog(h))
+	}
+
+	// Unproven v2 bindings from another radio cannot spoof ix.owner for a new v2 key.
+	aliceRadio, aliceKey := newSigner("alice radio"), newSigner("alice v2 key")
+	h.m.contacts.heard = append(h.m.contacts.heard, heardNode{radio.Contact{Key: aliceRadio.pub, Name: "AliceV2"}, h.clk.t})
+	h.datagram(idx, aliceKey.binding(evilRadio, now())) // unproven binding by Evil
+	h.datagram(idx, aliceKey.binding(aliceRadio, now()))
+	h.clk.t = h.clk.t.Add(time.Minute)
+	ts2 := h.say(idx, "AliceV2", "real v2 msg")
+	h.datagram(idx, aliceKey.datagramV2(aliceRadio.pub, "#bristol", ts2, "real v2 msg"))
+	if badge, _, _ := h.m.sigVerdict(h.lastMessage()); strings.Contains(badge, "Evil") {
+		t.Errorf("unproven binding hijacked owner badge: %q", badge)
+	}
+
+	// Stolen radio cannot erase its own v2 downgrade watermark by binding, proving, and revoking 8 throwaway keys.
+	for i := range 9 {
+		k := newSigner(fmt.Sprintf("throwaway-%d", i))
+		h.datagram(idx, k.binding(aliceRadio, now()))
+		h.clk.t = h.clk.t.Add(time.Second)
+		tMsg := h.say(idx, "AliceV2", fmt.Sprintf("dummy %d", i))
+		h.datagram(idx, k.datagramV2(aliceRadio.pub, "#bristol", tMsg, fmt.Sprintf("dummy %d", i)))
+		h.datagram(idx, k.revocation(now()))
+	}
+	if !h.m.hasV2(aliceRadio.pub) {
+		t.Error("stolen radio erased its v2 downgrade protection via throwaway key cycling")
+	}
+	// Renewing a proven binding keeps the v2 watermark alive past bindLive from the original proof.
+	h.clk.t = h.clk.t.Add(20 * 24 * time.Hour)
+	h.m.now = h.clk.t
+	h.datagram(idx, aliceKey.binding(aliceRadio, now()))
+	h.clk.t = h.clk.t.Add(15 * 24 * time.Hour) // 35 days since original proof, 15 since renewal
+	h.m.now = h.clk.t
+	h.datagram(idx, aliceKey.revocation(now()))
+	if !h.m.hasV2(aliceRadio.pub) {
+		t.Error("renewed proven binding let the v2 watermark expire after 30 days")
 	}
 	old := now()
 	h.clk.t = h.clk.t.Add(bindLive + time.Hour)

@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -21,17 +22,30 @@ import (
 )
 
 // Convo identifies a conversation: "ch:<idx>" for a channel, "dm:<key hex>" for a contact,
-// or "dm?:<prefix hex>" for a sender we don't have as a contact. "chx:<secret hex>" holds the history of
+// or "dm?:<prefix hex>" for a sender we don't have as a contact. "chx:<hash hex>" holds the history of
 // a channel no longer on the radio, set aside until it comes back.
 type Convo string
 
 func ChannelConvo(idx int) Convo { return Convo(fmt.Sprintf("ch:%d", idx)) }
 
-func (c Convo) IsChannel() bool         { return strings.HasPrefix(string(c), "ch:") }
-func ParkedConvo(secret [16]byte) Convo { return Convo("chx:" + hex.EncodeToString(secret[:])) }
-func (c Convo) IsParked() bool          { return strings.HasPrefix(string(c), "chx:") }
-func ContactConvo(key [32]byte) Convo   { return Convo("dm:" + radio.KeyHex(key[:])) }
-func UnknownConvo(p [6]byte) Convo      { return Convo("dm?:" + radio.KeyHex(p[:])) }
+func (c Convo) IsChannel() bool { return strings.HasPrefix(string(c), "ch:") }
+
+const parkedDomain = "meshcore-tui parked channel v1\x00"
+
+// ParkedConvo keys a set-aside channel by a one-way hash of its secret so raw channel keys never sit in convo IDs.
+func ParkedConvo(secret [16]byte) Convo {
+	h := sha256.New()
+	h.Write([]byte(parkedDomain))
+	h.Write(secret[:])
+	return Convo("chx:" + hex.EncodeToString(h.Sum(nil)))
+}
+
+// LegacyParkedConvo matches rows parked before ParkedConvo hashed the secret, so rejoining still re-attaches them.
+func LegacyParkedConvo(secret [16]byte) Convo { return Convo("chx:" + hex.EncodeToString(secret[:])) }
+
+func (c Convo) IsParked() bool        { return strings.HasPrefix(string(c), "chx:") }
+func ContactConvo(key [32]byte) Convo { return Convo("dm:" + radio.KeyHex(key[:])) }
+func UnknownConvo(p [6]byte) Convo    { return Convo("dm?:" + radio.KeyHex(p[:])) }
 
 type State int
 
@@ -139,6 +153,7 @@ CREATE TABLE IF NOT EXISTS sig_bindings (
 	key BLOB NOT NULL, radio BLOB NOT NULL, ts INTEGER NOT NULL, seen INTEGER NOT NULL, proven INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (key, radio));
 CREATE TABLE IF NOT EXISTS sig_revoked (key BLOB PRIMARY KEY, ts INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sig_v2_radios (radio BLOB PRIMARY KEY, ts INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS node_status_at ON node_status (node, at);
 `
 
@@ -173,7 +188,7 @@ func Open(path string) (*Store, error) {
 			return nil, err
 		}
 	}
-	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(3000)&_pragma=synchronous(NORMAL)")
+	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(3000)&_pragma=synchronous(NORMAL)&_pragma=secure_delete(ON)")
 	if err != nil {
 		return nil, err
 	}
@@ -221,6 +236,9 @@ func migrate(db *sql.DB) error {
 	if _, err := db.Exec(`DROP TABLE IF EXISTS sig_keys`); err != nil { // the unreleased first draft of sig_bindings
 		return err
 	}
+	if err := hashLegacyParked(db); err != nil {
+		return err
+	}
 	var hexKeys int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('node_status') WHERE name = 'node' AND type = 'TEXT'`).Scan(&hexKeys); err != nil {
 		return err
@@ -241,6 +259,46 @@ func migrate(db *sql.DB) error {
 		`CREATE INDEX node_status_at ON node_status (node, at)`,
 	} {
 		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func hashLegacyParked(db *sql.DB) error {
+	rows, err := db.Query(`SELECT DISTINCT convo FROM messages WHERE convo LIKE 'chx:%' AND length(convo) = 36
+		UNION SELECT DISTINCT convo FROM reads WHERE convo LIKE 'chx:%' AND length(convo) = 36`)
+	if err != nil {
+		return err
+	}
+	var old []string
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			rows.Close()
+			return err
+		}
+		old = append(old, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(old) == 0 {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, c := range old {
+		b, err := hex.DecodeString(strings.TrimPrefix(c, "chx:"))
+		if err != nil || len(b) != 16 {
+			continue
+		}
+		hashed := string(ParkedConvo([16]byte(b)))
+		if _, err := tx.Exec(`UPDATE messages SET convo = ? WHERE convo = ?`, hashed, c); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE OR REPLACE reads SET convo = ? WHERE convo = ?`, hashed, c); err != nil {
 			return err
 		}
 	}
@@ -379,6 +437,15 @@ func (s *Store) SetSig(id int64, sig Sig, key []byte) error {
 	return err
 }
 
+// SetSigAt records a message's signature and updates sent_at when non-zero.
+func (s *Store) SetSigAt(id int64, sig Sig, key []byte, sentAt time.Time) error {
+	if sentAt.IsZero() {
+		return s.SetSig(id, sig, key)
+	}
+	_, err := s.db.Exec(`UPDATE messages SET sig = ?, sig_key = ?, sent_at = ? WHERE id = ?`, int(sig), key, sentAt.UnixMilli(), id)
+	return err
+}
+
 // AwaitingSig lists a channel conversation's received messages sent at a time that have no valid signature
 // yet, for pairing with a signature that's arrived: the two carry the same timestamp.
 func (s *Store) AwaitingSig(device string, c Convo, sentAt time.Time) ([]Message, error) {
@@ -386,11 +453,11 @@ func (s *Store) AwaitingSig(device string, c Convo, sentAt time.Time) ([]Message
 		device, string(c), int(SigValid), sentAt.UnixMilli())
 }
 
-// SignedBefore reports whether another message in a conversation, with the same time and text, already
-// carries a valid signature by a key: a copy of it is a replay, however long ago the first came.
-func (s *Store) SignedBefore(device string, c Convo, sentAt time.Time, text string, key []byte, not int64) (bool, error) {
-	msgs, err := s.queryMessages(`SELECT `+messageCols+` FROM messages WHERE device = ? AND convo = ? AND sent_at = ? AND sig = ? AND sig_key = ? AND id != ?`,
-		device, string(c), sentAt.UnixMilli(), int(SigValid), key, not)
+// SignedBefore reports whether another message on this device, with the same time and text, already
+// carries a valid signature by a key: a copy of it (even in another channel sharing a 1-byte hash) is a replay.
+func (s *Store) SignedBefore(device string, _ Convo, sentAt time.Time, text string, key []byte, not int64) (bool, error) {
+	msgs, err := s.queryMessages(`SELECT `+messageCols+` FROM messages WHERE device = ? AND sent_at = ? AND sig = ? AND sig_key = ? AND id != ?`,
+		device, sentAt.UnixMilli(), int(SigValid), key, not)
 	for _, m := range msgs {
 		if m.Text == text {
 			return true, err
@@ -437,7 +504,7 @@ const (
 
 // SigKeys are the signing keys radios have vouched for, and the keys revoked.
 func (s *Store) SigKeys() ([]SigKey, map[[32]byte]bool, error) {
-	rows, err := s.db.Query(`SELECT key, radio, ts, seen, proven FROM sig_bindings`)
+	rows, err := s.db.Query(`SELECT key, radio, ts, seen, proven FROM sig_bindings ORDER BY proven DESC, seen DESC, rowid DESC`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -477,13 +544,43 @@ func (s *Store) SigKeys() ([]SigKey, map[[32]byte]bool, error) {
 	return out, revoked, rrows.Err()
 }
 
+// V2Radios returns each radio's latest proven v2 binding timestamp.
+func (s *Store) V2Radios() (map[[32]byte]uint32, error) {
+	rows, err := s.db.Query(`SELECT radio, ts FROM sig_v2_radios`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[[32]byte]uint32{}
+	for rows.Next() {
+		var r []byte
+		var ts uint32
+		if err := rows.Scan(&r, &ts); err != nil {
+			return nil, err
+		}
+		if len(r) == 32 {
+			out[[32]byte(r)] = ts
+		}
+	}
+	return out, rows.Err()
+}
+
 // BindSigKey records a radio vouching for a signing key, heard at a time.
+const bindsPerRadio = 8
+
 func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	var revoked int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM sig_revoked WHERE key = ?`, k.Key[:]).Scan(&revoked); err != nil {
+		return err
+	}
+	if revoked > 0 {
+		return tx.Commit() // never bind or refresh an already-revoked key
+	}
 	for _, q := range []struct {
 		sql  string
 		args []any
@@ -491,14 +588,28 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 		{`INSERT INTO sig_bindings (key, radio, ts, seen) VALUES (?, ?, ?, ?)
 			ON CONFLICT (key, radio) DO UPDATE SET ts = max(ts, excluded.ts), seen = excluded.seen`,
 			[]any{k.Key[:], k.Radio[:], k.TS, at.UnixMilli()}},
+		{`INSERT INTO sig_v2_radios (radio, ts)
+			SELECT radio, ts FROM sig_bindings WHERE key = ? AND radio = ? AND proven = 1
+			ON CONFLICT (radio) DO UPDATE SET ts = max(ts, excluded.ts)`,
+			[]any{k.Key[:], k.Radio[:]}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE key = ?
-			ORDER BY proven DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			ORDER BY proven DESC, (radio IN (SELECT key FROM pins)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{k.Key[:], bindsPerKey}},
+		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE radio = ? AND proven = 0
+			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
+			ORDER BY (key NOT IN (SELECT key FROM sig_revoked)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			[]any{k.Radio[:], bindsPerRadio}},
+		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE radio = ? AND proven = 1
+			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
+			ORDER BY (key NOT IN (SELECT key FROM sig_revoked)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			[]any{k.Radio[:], bindsPerRadio}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 0
-			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
+			ORDER BY (key NOT IN (SELECT key FROM sig_revoked)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{bindsMax / 2}},
 		{`DELETE FROM sig_bindings WHERE rowid IN (SELECT rowid FROM sig_bindings WHERE proven = 1
-			ORDER BY seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
+			AND key NOT IN (SELECT key FROM pins) AND radio NOT IN (SELECT key FROM pins)
+			ORDER BY (key NOT IN (SELECT key FROM sig_revoked)) DESC, seen DESC, rowid DESC LIMIT -1 OFFSET ?)`,
 			[]any{bindsMax / 2}},
 	} {
 		if _, err := tx.Exec(q.sql, q.args...); err != nil {
@@ -508,14 +619,32 @@ func (s *Store) BindSigKey(k SigKey, at time.Time) error {
 	return tx.Commit()
 }
 
-// ProveSigKey marks a binding proven: its key has signed a message naming its radio.
+// ProveSigKey marks a binding proven and updates the radio's v2 watermark.
 func (s *Store) ProveSigKey(key, radio [32]byte) error {
-	_, err := s.db.Exec(`UPDATE sig_bindings SET proven = 1 WHERE key = ? AND radio = ?`, key[:], radio[:])
-	return err
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE sig_bindings SET proven = 1 WHERE key = ? AND radio = ?`, key[:], radio[:]); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO sig_v2_radios (radio, ts)
+		SELECT radio, ts FROM sig_bindings WHERE key = ? AND radio = ?
+		ON CONFLICT (radio) DO UPDATE SET ts = max(ts, excluded.ts)`, key[:], radio[:]); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM sig_v2_radios WHERE rowid IN (SELECT rowid FROM sig_v2_radios
+		WHERE radio NOT IN (SELECT key FROM pins)
+		AND radio NOT IN (SELECT radio FROM sig_bindings WHERE key IN (SELECT key FROM pins))
+		ORDER BY ts DESC, rowid DESC LIMIT -1 OFFSET ?)`, bindsMax); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // RevokeSigKey marks a signing key revoked. Past revokedMax, the oldest revocations of keys no longer bound
-// go, so binding and revoking throwaway keys can't grow the table without end.
+// or pinned go, so binding and revoking throwaway keys can't grow the table or un-revoke a pinned key.
 func (s *Store) RevokeSigKey(key [32]byte, ts uint32) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -526,8 +655,9 @@ func (s *Store) RevokeSigKey(key [32]byte, ts uint32) error {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM sig_revoked WHERE rowid IN (SELECT rowid FROM sig_revoked
-		WHERE key NOT IN (SELECT key FROM sig_bindings) ORDER BY rowid DESC LIMIT -1
-		OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_revoked WHERE key IN (SELECT key FROM sig_bindings))))`, revokedMax); err != nil {
+		WHERE key NOT IN (SELECT key FROM sig_bindings) AND key NOT IN (SELECT key FROM pins)
+		ORDER BY rowid DESC LIMIT -1
+		OFFSET max(0, ? - (SELECT COUNT(*) FROM sig_revoked WHERE key IN (SELECT key FROM sig_bindings) OR key IN (SELECT key FROM pins))))`, revokedMax); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -852,10 +982,10 @@ func (s *Store) SearchContext(ctx context.Context, device, q string, c Convo, li
 		device, string(c), likePattern(q), likePattern(q), limit)
 }
 
-// ChessMessages returns the messages in a conversation that could be chess moves, those starting with ♟, oldest
-// first: a game is rebuilt from them, however long ago it started.
+// ChessMessages returns the newest messages in a conversation that could be chess moves (up to 2000),
+// oldest first: a game is rebuilt from them without unbounded query cost.
 func (s *Store) ChessMessages(device string, c Convo) ([]Message, error) {
-	return s.queryMessages(`SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND convo = ? AND text LIKE '♟%' ORDER BY id`,
+	return s.queryMessages(`SELECT `+messageCols+` FROM (SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND convo = ? AND text LIKE '♟%' ORDER BY id DESC LIMIT 2000) ORDER BY id`,
 		device, string(c))
 }
 
@@ -884,10 +1014,10 @@ func (s *Store) Each(ctx context.Context, device string, c Convo, fn func(Messag
 			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages WHERE device = ? AND convo = ? AND id > ? ORDER BY id LIMIT ?`,
 				device, string(c), after.ID, eachBatch)
 		case after.ID == 0:
-			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? ORDER BY convo, id LIMIT ?`,
+			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND convo NOT LIKE 'chx:%' ORDER BY convo, id LIMIT ?`,
 				device, eachBatch)
 		default:
-			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND (convo, id) > (?, ?) ORDER BY convo, id LIMIT ?`,
+			batch, err = s.queryMessagesContext(ctx, `SELECT `+messageCols+` FROM messages INDEXED BY messages_convo WHERE device = ? AND convo NOT LIKE 'chx:%' AND (convo, id) > (?, ?) ORDER BY convo, id LIMIT ?`,
 				device, string(after.Convo), after.ID, eachBatch)
 		}
 		if err != nil {

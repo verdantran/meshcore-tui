@@ -27,10 +27,18 @@ const (
 
 var Matches = []string{"line", "sender", "text"}
 
+const (
+	maxRules      = 200
+	maxPatternLen = 512
+)
+
 // Check reports what's wrong with a rule, if anything.
 func (r Rule) Check() error {
 	if r.Pattern == "" {
 		return fmt.Errorf("no pattern")
+	}
+	if len(r.Pattern) > maxPatternLen {
+		return fmt.Errorf("pattern is longer than %d bytes", maxPatternLen)
 	}
 	if r.Match != "" && !slices.Contains(Matches, r.Match) {
 		return fmt.Errorf("match %q isn't sender, text or line", r.Match)
@@ -67,6 +75,10 @@ func Compile(rules []Rule) (*Set, []error) {
 	for i, r := range rules {
 		if r.Off {
 			continue
+		}
+		if len(s.rules) >= maxRules {
+			errs = append(errs, fmt.Errorf("filter %d: at most %d active filters are supported", i+1, maxRules))
+			break
 		}
 		if err := r.Check(); err != nil {
 			errs = append(errs, fmt.Errorf("filter %d: %w", i+1, err))

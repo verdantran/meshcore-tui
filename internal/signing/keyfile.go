@@ -3,6 +3,7 @@ package signing
 // The v2 key file (SIGNING.md, "The key file"): a signing key's seed, encrypted under one or more slots.
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/ed25519"
@@ -13,13 +14,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"unicode"
 
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/hkdf"
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/verdantran/meshcore-tui/internal/privfile"
 )
 
 type Keyfile struct {
@@ -64,12 +66,14 @@ func (k *KDF) inRange() bool {
 var ErrWrongSecret = errors.New("wrong passphrase or recovery code")
 
 func LoadKeyfile(path string) (Keyfile, error) {
-	f, err := os.Open(path)
+	data, err := privfile.Read(path)
 	if err != nil {
 		return Keyfile{}, err
 	}
-	defer f.Close()
-	return ReadKeyfile(io.LimitReader(f, 1<<16))
+	if len(data) > 1<<16 {
+		return Keyfile{}, errors.New("signing key file: file is too large")
+	}
+	return ReadKeyfile(bytes.NewReader(data))
 }
 
 func ReadKeyfile(r io.Reader) (Keyfile, error) {
@@ -119,6 +123,7 @@ func (k Keyfile) UnlockPassphrase(passphrase string) (ed25519.PrivateKey, error)
 			return nil, errors.New("signing key file: passphrase settings out of range")
 		}
 		ikm := argon2.IDKey([]byte(norm.NFKC.String(passphrase)), salt, s.KDF.T, s.KDF.M, s.KDF.P, 32)
+		defer Wipe(ikm)
 		return k.open(s, ikm)
 	}
 	return nil, errors.New("this key file has no passphrase: add one in the app that made it")
@@ -129,6 +134,7 @@ func (k Keyfile) UnlockRecovery(code string) (ed25519.PrivateKey, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer Wipe(ikm)
 	for _, s := range k.Slots {
 		if s.Type == "recovery" {
 			return k.open(s, ikm)
@@ -162,6 +168,7 @@ func (k Keyfile) open(s Slot, ikm []byte) (ed25519.PrivateKey, error) {
 		return nil, fmt.Errorf("signing key file: %w", err)
 	}
 	kek := make([]byte, 32)
+	defer Wipe(kek)
 	if _, err := io.ReadFull(hkdf.New(sha256.New, ikm, salt, []byte("mc-companion-slot-v2/"+s.Type)), kek); err != nil {
 		return nil, err
 	}
@@ -172,11 +179,11 @@ func (k Keyfile) open(s Slot, ikm []byte) (ed25519.PrivateKey, error) {
 	}
 	pub := k.PublicKey()
 	seed, err := gcm.Open(nil, nonce, ct, append([]byte("mc-keyfile-v2"), pub[:]...))
+	defer Wipe(seed)
 	if err != nil || len(seed) != ed25519.SeedSize {
 		return nil, ErrWrongSecret
 	}
 	priv := ed25519.NewKeyFromSeed(seed)
-	Wipe(seed)
 	if !bytes32Equal(priv.Public().(ed25519.PublicKey), pub) {
 		Wipe(priv)
 		return nil, errors.New("signing key file: the key inside doesn't match its public key")

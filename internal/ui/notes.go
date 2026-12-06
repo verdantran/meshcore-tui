@@ -76,7 +76,9 @@ func (m *Model) considerNote(msg store.Message, title string) tea.Cmd {
 	if channel {
 		head = msg.Sender + " in " + title
 	}
-	n.pending = append(n.pending, note{title: head, body: noteText(msg)})
+	if len(n.pending) < 256 {
+		n.pending = append(n.pending, note{title: head, body: noteText(msg)})
+	}
 	if n.waiting {
 		return nil
 	}
@@ -98,7 +100,9 @@ func (m *Model) flushNotes() tea.Cmd {
 		return nil
 	}
 	if len(n.held) > 0 || !n.room(m.now) {
-		n.held = append(n.held, notes...)
+		if room := 256 - len(n.held); room > 0 {
+			n.held = append(n.held, notes[:min(len(notes), room)]...)
+		}
 		return n.summaryDue(m.now)
 	}
 	n.sent = append(n.sent, m.now)
@@ -151,7 +155,14 @@ func gather(notes []note, which string) (title, body string) {
 			who = append(who, p.title)
 		}
 	}
-	return plural(len(notes), which+" message"), strings.Join(who, ", ")
+	summary := strings.Join(who, ", ")
+	if len(who) > 5 {
+		summary = fmt.Sprintf("%s and %d others", strings.Join(who[:5], ", "), len(who)-5)
+	}
+	if len(summary) > 512 {
+		summary = clip(summary, 512)
+	}
+	return plural(len(notes), which+" message"), summary
 }
 
 // private keeps back what the show setting says shouldn't leave the app.

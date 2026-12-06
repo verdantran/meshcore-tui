@@ -76,7 +76,7 @@ func (m *Model) renderAdmin(w, rows int) []string {
 	default:
 		body = m.paneLines(ct, sess, w, rows-3)
 	}
-	room := rows - len(out) - 1
+	room := max(rows-len(out)-1, 0)
 	if len(body) > room {
 		body = body[:room]
 	}
@@ -291,14 +291,22 @@ func (m *Model) promptLines(ct radio.Contact, sess *admin.Session, w, rows int) 
 		}
 		return append(out, th.Fg(th.Dim, false).Render("enter sign in · leave blank to sign in as a guest · esc cancel"))
 	case promptEdit:
-		st := m.settingRows(sess)[a.setSel]
+		rows := m.settingRows(sess)
+		if len(rows) == 0 {
+			return nil
+		}
+		st := rows[min(max(a.setSel, 0), len(rows)-1)]
 		out := []string{th.Fg(th.Muted, true).Render("EDIT " + strings.ToUpper(st.Label)), "", field(st.Key, st.Kind == admin.KindPassword), ""}
 		if st.Help != "" {
 			out = append(out, th.Fg(th.Dim, false).Render(clip(st.Help, w)))
 		}
 		return append(out, th.Fg(th.Dim, false).Render("enter stage the change · it's sent when you apply with s · esc cancel"))
 	case promptRegion:
-		return []string{th.Fg(th.Muted, true).Render("NEW REGION UNDER " + strings.ToUpper(sess.Regions[a.regSel].Name)), "", field("name", false), "",
+		if len(sess.Regions) == 0 {
+			return nil
+		}
+		parent := sess.Regions[min(max(a.regSel, 0), len(sess.Regions)-1)].Name
+		return []string{th.Fg(th.Muted, true).Render("NEW REGION UNDER " + strings.ToUpper(parent)), "", field("name", false), "",
 			th.Fg(th.Dim, false).Render("enter add region (broadcasts allowed) · esc cancel")}
 	case promptDiff:
 		return m.diffLines(ct, w)
@@ -472,11 +480,11 @@ var sparkRunes = []rune("▁▂▃▄▅▆▇█")
 // spark draws the last w values as block heights; the newest point glows briefly when it arrives.
 func (m *Model) spark(vals []float64, w int, at time.Time) string {
 	th := m.th
+	if w <= 0 || len(vals) == 0 {
+		return ""
+	}
 	if len(vals) > w {
 		vals = vals[len(vals)-w:]
-	}
-	if len(vals) == 0 {
-		return ""
 	}
 	lo, hi := vals[0], vals[0]
 	for _, v := range vals {
@@ -503,7 +511,10 @@ func sparkRune(v, lo, hi float64) rune {
 func (m *Model) settingsLines(sess *admin.Session, w, rows int) []string {
 	th, a := m.th, &m.adm
 	settings := m.settingRows(sess)
-	a.setSel = min(a.setSel, len(settings)-1)
+	if len(settings) == 0 {
+		return []string{th.Fg(th.Dim, false).Render("This node doesn't support any editable settings.")}
+	}
+	a.setSel = min(max(a.setSel, 0), len(settings)-1)
 	type row struct {
 		group string
 		i     int
@@ -791,7 +802,7 @@ func (m *Model) consoleLines(sess *admin.Session, w, rows int) []string {
 			lines = append(lines, m.consoleRow(ll, w))
 		}
 	}
-	room := rows - 4
+	room := max(rows-4, 0)
 	if len(lines) > room {
 		lines = lines[len(lines)-room:]
 	}

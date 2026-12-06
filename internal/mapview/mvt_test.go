@@ -262,6 +262,9 @@ func TestDecodeValuesAndSkips(t *testing.T) {
 	if l, _ := decodeTile(func() []byte { var w pw; w.key(1, 0); w.varint(5); return w.b }()); len(l) != 0 {
 		t.Error("fields outside layers are skipped")
 	}
+	if s, _ := val(func(w *pw) { w.bytes(1, bytes.Repeat([]byte("a"), maxValueLen*4)) }).(string); len(s) != maxValueLen {
+		t.Errorf("oversized MVT string len = %d, want %d", len(s), maxValueLen)
+	}
 }
 
 // Tiles come from the network, so damaged ones must fail cleanly rather than crash.

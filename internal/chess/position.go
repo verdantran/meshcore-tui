@@ -3,6 +3,7 @@ package chess
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	lib "github.com/corentings/chess/v2"
@@ -52,6 +53,12 @@ func Start() *Position { return &Position{lib.StartingPosition()} }
 
 // FromFEN reads a position that arrived in a sync message, refusing one that couldn't come from a game.
 func FromFEN(fen string) (*Position, error) {
+	f := strings.Fields(fen)
+	if len(f) == 6 {
+		if n, err := strconv.Atoi(f[5]); err != nil || n < 1 || n > 999 {
+			return nil, errors.New("chess: move number out of range")
+		}
+	}
 	var p *Position
 	err := guard(func() error {
 		pos := &lib.Position{}

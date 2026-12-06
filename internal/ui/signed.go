@@ -150,6 +150,8 @@ type signedSentMsg struct {
 	send    chat.Send
 	signErr error
 	key     []byte // the radio's, or a v2 signing key
+	sig     [64]byte
+	ts      uint32 // radio timestamp used for signing, for self-replay detection across restarts
 	bound   bool   // our binding went out first
 }
 
@@ -240,7 +242,13 @@ func (m *Model) unlocked(r unlockedMsg) tea.Cmd {
 
 // signedSendV2Cmd signs with an unlocked v2 key, wiped after, sending the radio's binding first once a day.
 func (m *Model) signedSendV2Cmd(s chat.Send, channel string, priv ed25519.PrivateKey) tea.Cmd {
-	signer, _ := m.radio.(radio.Signer)
+	signer, ok := m.radio.(radio.Signer)
+	if !ok {
+		signing.Wipe(priv)
+		return func() tea.Msg {
+			return sendResultMsg{send: s, err: errors.New("this radio can't sign messages")}
+		}
+	}
 	self := m.ready.Self.PubKey
 	pub := [32]byte(priv.Public().(ed25519.PublicKey))
 	if m.chats.bindSent == nil {
@@ -252,7 +260,7 @@ func (m *Model) signedSendV2Cmd(s chat.Send, channel string, priv ed25519.Privat
 	}
 	bindTS := uint32(m.now.Unix())
 	if err := m.chat.BindSigKey(store.SigKey{Key: pub, Radio: self, TS: bindTS}, m.now); err == nil {
-		m.chats.sigKeys = nil
+		m.clearSigKeys()
 	}
 	return func() tea.Msg {
 		defer signing.Wipe(priv)
@@ -274,13 +282,19 @@ func (m *Model) signedSendV2Cmd(s chat.Send, channel string, priv ed25519.Privat
 		d := signing.DatagramV2{TS: ts, KeyID: [8]byte(pub[:8])}
 		copy(d.Sig[:], ed25519.Sign(priv, signing.CanonicalV2(self, channel, ts, s.Text)))
 		err = signer.SendChannelData(ctx, s.Idx, signing.DataType, d.Bytes())
-		return signedSentMsg{send: s, signErr: err, key: pub[:], bound: bind}
+		return signedSentMsg{send: s, signErr: err, key: pub[:], sig: d.Sig, ts: ts, bound: bind}
 	}
 }
 
 // signedSendCmd sends a channel message, then its signature: the radio signs the message with its own key.
 func (m *Model) signedSendCmd(s chat.Send, channel string) tea.Cmd {
-	signer, _ := m.radio.(radio.Signer)
+	signer, ok := m.radio.(radio.Signer)
+	if !ok {
+		return func() tea.Msg {
+			return sendResultMsg{send: s, err: errors.New("this radio can't sign messages")}
+		}
+	}
+	self := m.ready.Self.PubKey
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), sendLimit)
 		defer cancel()
@@ -290,9 +304,9 @@ func (m *Model) signedSendCmd(s chat.Send, channel string) tea.Cmd {
 		}
 		sig, err := signer.Sign(ctx, signing.Canonical(channel, ts, s.Text))
 		if err == nil {
-			err = signer.SendChannelData(ctx, s.Idx, signing.DataType, signing.Datagram{TS: ts, Sig: sig, KeyID: [8]byte(m.ready.Self.PubKey[:8])}.Bytes())
+			err = signer.SendChannelData(ctx, s.Idx, signing.DataType, signing.Datagram{TS: ts, Sig: sig, KeyID: [8]byte(self[:8])}.Bytes())
 		}
-		return signedSentMsg{send: s, signErr: err, key: m.ready.Self.PubKey[:]}
+		return signedSentMsg{send: s, signErr: err, key: self[:], sig: sig, ts: ts}
 	}
 }
 
@@ -305,8 +319,18 @@ func (m *Model) signedSent(r signedSentMsg) tea.Cmd {
 		m.addLog(m.now, "SENT UNSIGNED  your message was sent, but its signature couldn't be sent: "+radio.Explain(r.signErr), radio.ToneWarn)
 		return cmd
 	}
-	if err := m.chat.SetSig(r.send.ID, store.SigValid, r.key); err != nil {
+	var sentAt time.Time
+	if r.ts != 0 {
+		sentAt = time.Unix(int64(r.ts), 0)
+	}
+	if err := m.chat.SetSigAt(r.send.ID, store.SigValid, r.key, sentAt); err != nil {
 		m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
+	}
+	if r.sig != ([64]byte{}) {
+		if m.chats.usedSigs == nil {
+			m.chats.usedSigs = map[[64]byte]usedSig{}
+		}
+		m.chats.usedSigs[r.sig] = usedSig{idx: r.send.Idx, id: r.send.ID, at: m.now}
 	}
 	m.chatsChanged(sendConvo(r.send))
 	return cmd
@@ -351,17 +375,25 @@ func (m *Model) unpin(name string) {
 
 // knownKeys are full public keys we could check a signature with: us, contacts, nodes heard, and pins.
 func (m *Model) knownKeys() [][32]byte {
-	keys := [][32]byte{m.ready.Self.PubKey}
+	seen := map[[32]byte]bool{}
+	var keys [][32]byte
+	add := func(k [32]byte) {
+		if k != ([32]byte{}) && !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	add(m.ready.Self.PubKey)
 	if m.chat != nil {
 		for _, c := range m.chat.Contacts() {
-			keys = append(keys, c.Key)
+			add(c.Key)
 		}
 	}
 	for _, h := range m.contacts.heard {
-		keys = append(keys, h.c.Key)
+		add(h.c.Key)
 	}
 	for _, p := range m.pins() {
-		keys = append(keys, p.Key)
+		add(p.Key)
 	}
 	return keys
 }
@@ -415,8 +447,14 @@ func (m *Model) replayed(sig [64]byte, msg store.Message, key [32]byte) bool {
 }
 
 type sigKeyState struct {
-	binds   []store.SigKey
-	revoked map[[32]byte]bool
+	binds    []store.SigKey
+	revoked  map[[32]byte]bool
+	v2Radios map[[32]byte]uint32
+}
+
+func (m *Model) clearSigKeys() {
+	m.chats.sigKeys = nil
+	m.chats.sigKeysRev++
 }
 
 func (m *Model) sigKeys() *sigKeyState {
@@ -425,22 +463,32 @@ func (m *Model) sigKeys() *sigKeyState {
 		if err != nil {
 			m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
 		}
+		v2r, err := m.chat.V2Radios()
+		if err != nil {
+			m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
+		}
 		if r == nil {
 			r = map[[32]byte]bool{}
 		}
-		m.chats.sigKeys = &sigKeyState{b, r}
+		if v2r == nil {
+			v2r = map[[32]byte]uint32{}
+		}
+		m.chats.sigKeys = &sigKeyState{b, r, v2r}
 	}
 	if m.chats.sigKeys == nil {
-		return &sigKeyState{revoked: map[[32]byte]bool{}}
+		return &sigKeyState{revoked: map[[32]byte]bool{}, v2Radios: map[[32]byte]uint32{}}
 	}
 	return m.chats.sigKeys
 }
 
-// hasV2 reports whether a radio has lately vouched for a signing key that isn't revoked. A binding signed more
-// than bindLive ago stops counting, so someone who goes back to v1 isn't flagged for good, however often an old
-// binding is replayed.
+// hasV2 reports whether a radio has lately vouched for a signing key that isn't revoked, or proved a v2 key
+// within bindLive. A binding signed more than bindLive ago stops counting, so someone who goes back to v1
+// isn't flagged for good, however often an old binding is replayed.
 func (m *Model) hasV2(radioKey [32]byte) bool {
 	ks := m.sigKeys()
+	if ts, ok := ks.v2Radios[radioKey]; ok && m.now.Sub(time.Unix(int64(ts), 0)) < bindLive {
+		return true
+	}
 	for _, k := range ks.binds {
 		if k.Radio == radioKey && !ks.revoked[k.Key] && m.now.Sub(time.Unix(int64(k.TS), 0)) < bindLive {
 			return true
@@ -485,7 +533,7 @@ func (m *Model) checkV2(d signing.DatagramV2, channel string, msg store.Message)
 			if err := m.chat.ProveSigKey(k.Key, k.Radio); err != nil {
 				m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
 			}
-			m.chats.sigKeys = nil
+			m.clearSigKeys()
 		}
 		return store.SigValid, k.Key[:]
 	}
@@ -508,7 +556,7 @@ func (m *Model) onKeyData(data []byte) bool {
 				if err := m.chat.BindSigKey(store.SigKey{Key: b.Key, Radio: r, TS: b.TS}, m.now); err != nil {
 					m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
 				}
-				m.chats.sigKeys = nil
+				m.clearSigKeys()
 				return true
 			}
 		}
@@ -521,7 +569,7 @@ func (m *Model) onKeyData(data []byte) bool {
 		if err := m.chat.RevokeSigKey(r.Key, r.TS); err != nil {
 			m.addLog(m.now, "CHAT STORE  "+err.Error(), radio.ToneWarn)
 		}
-		m.chats.sigKeys = nil
+		m.clearSigKeys()
 		m.addLog(m.now, fmt.Sprintf("KEY CANCELLED  key %s: its owner marked it as no longer trusted", radio.KeyHex(r.Key[:4])), radio.ToneWarn)
 		return true
 	}
@@ -654,15 +702,18 @@ func (m *Model) sigArrived(msg store.Message) {
 	}
 }
 
-// judge is what a signature is judged against: who's pinned, and the look-alike index.
+// judge is what a signature is judged against: who's pinned, revoked v2 keys, and the look-alike index.
 type judge struct {
-	th   theme.Theme
-	now  time.Time
-	pins map[string]store.Pin
-	ix   *nameIndex
+	th      theme.Theme
+	now     time.Time
+	pins    map[string]store.Pin
+	revoked map[[32]byte]bool
+	ix      *nameIndex
 }
 
-func (m *Model) judge() judge { return judge{th: m.th, now: m.now, pins: m.pins(), ix: m.names()} }
+func (m *Model) judge() judge {
+	return judge{th: m.th, now: m.now, pins: m.pins(), revoked: m.sigKeys().revoked, ix: m.names()}
+}
 
 // frozenJudge judges as things stand now, from another goroutine: the pins and index it holds are only
 // ever replaced, never changed, and it keeps its own memo of names.
@@ -709,20 +760,32 @@ func (m *Model) namesake(name string, key []byte) string { return m.judge().name
 // namesake is the name of a contact or heard node that reads like name but has another key, contacts first.
 func (j judge) namesake(name string, key []byte) string {
 	ix := j.ix
+	var k32 [32]byte
+	have32 := len(key) == 32
+	if have32 {
+		copy(k32[:], key)
+	}
 	for _, c := range ix.named[ix.skeleton(name)] {
-		if !bytes.Equal(c.Key[:], key) {
-			return c.Name
+		if bytes.Equal(c.Key[:], key) {
+			continue
 		}
+		if have32 && ix.bound[v2Pair{k32, c.Key}] {
+			continue // key is an active v2 signing key bound to this contact's radio
+		}
+		return c.Name
 	}
 	return ""
 }
 
+type v2Pair struct{ sig, radio [32]byte }
+
 // nameIndex is what the look-alike checks compare with, worked out when contacts, heard nodes or pins
 // change rather than for every message drawn.
 type nameIndex struct {
-	rev    [4]int
+	rev    [5]int
 	named  map[string][]radio.Contact // contacts, then heard nodes, by skeleton
 	owner  map[[32]byte]string        // whose each key is, contacts first
+	bound  map[v2Pair]bool            // active v2 signing key -> radio bindings
 	pinned map[string][]string        // pinned names by skeleton
 	shared map[[4]byte]int            // how many known keys start with each 4 bytes
 
@@ -758,7 +821,8 @@ func (ix *nameIndex) canonical(name string) string {
 func (m *Model) names() *nameIndex {
 	ix := &m.chats.names
 	pins := m.pins()
-	rev := [4]int{-1, m.contacts.heardRev, len(m.contacts.heard), m.chats.pinsRev}
+	ks := m.sigKeys()
+	rev := [5]int{-1, m.contacts.heardRev, len(m.contacts.heard), m.chats.pinsRev, m.chats.sigKeysRev}
 	if m.chat != nil {
 		rev[0] = m.chat.Rev()
 	}
@@ -768,7 +832,7 @@ func (m *Model) names() *nameIndex {
 		return ix
 	}
 	ix.rev = rev
-	ix.named, ix.owner, ix.pinned, ix.shared = map[string][]radio.Contact{}, map[[32]byte]string{}, map[string][]string{}, map[[4]byte]int{}
+	ix.named, ix.owner, ix.bound, ix.pinned, ix.shared = map[string][]radio.Contact{}, map[[32]byte]string{}, map[v2Pair]bool{}, map[string][]string{}, map[[4]byte]int{}
 	var nodes []radio.Contact
 	if m.chat != nil {
 		nodes = m.chat.Contacts()
@@ -788,7 +852,21 @@ func (m *Model) names() *nameIndex {
 	for n, p := range pins {
 		sk := ix.skeleton(n)
 		ix.pinned[sk] = append(ix.pinned[sk], n)
+		if prev, ok := ix.owner[p.Key]; !ok || n < prev {
+			ix.owner[p.Key] = n
+		}
 		keys[p.Key] = true
+	}
+	for _, k := range ks.binds {
+		if !k.Proven || ks.revoked[k.Key] {
+			continue
+		}
+		ix.bound[v2Pair{k.Key, k.Radio}] = true
+		if owner := ix.owner[k.Radio]; owner != "" {
+			if _, ok := ix.owner[k.Key]; !ok {
+				ix.owner[k.Key] = owner
+			}
+		}
 	}
 	for k := range keys {
 		ix.shared[[4]byte(k[:4])]++
@@ -827,6 +905,9 @@ func (j judge) verdict(msg store.Message) (string, theme.RGB, bool) {
 	}
 	switch msg.Sig {
 	case store.SigValid:
+		if len(msg.SigKey) == 32 && j.revoked[[32]byte(msg.SigKey)] {
+			return "⚠ cancelled key", th.Red, true
+		}
 		switch {
 		case !pinned:
 			if owner := j.keyOwner(msg.SigKey); owner != "" && j.ix.canonical(owner) != j.ix.canonical(msg.Sender) {
@@ -872,7 +953,7 @@ func (m *Model) signatureSummary(dec packets.Decoded) string {
 		return fmt.Sprintf("%s · signature from key %s (message wasn't received)", dec.Channel, radio.KeyHex(d.KeyID[:4]))
 	}
 	verdict, _, _ := m.sigVerdict(msg)
-	return fmt.Sprintf("%s · signature for %s: %s · %s", dec.Channel, msg.Sender, msg.Text, verdict)
+	return fmt.Sprintf("%s · signature for %s: %s · %s", dec.Channel, untrusted.Line(msg.Sender), untrusted.Line(msg.Text), verdict)
 }
 
 // roomAuthor describes who the room server says wrote a post: the 4 key bytes it names them by, which don't
@@ -909,6 +990,10 @@ func (m *Model) pinPicked(msg store.Message) {
 		return
 	}
 	key := [32]byte(msg.SigKey)
+	if m.sigKeys().revoked[key] {
+		m.fail("TRUST  this key was cancelled by its owner and can't be trusted")
+		return
+	}
 	p, pinned := m.pinOf(msg.Sender)
 	like, _, looks := m.lookalike(msg.Sender)
 	switch {

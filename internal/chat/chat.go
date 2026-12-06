@@ -315,9 +315,21 @@ func (s *Service) SetSig(id int64, sig store.Sig, key []byte) error {
 	return err
 }
 
+func (s *Service) SetSigAt(id int64, sig store.Sig, key []byte, sentAt time.Time) error {
+	err := s.store.SetSigAt(id, sig, key, sentAt)
+	s.touch(id, err, func(l *store.Message) {
+		l.Sig, l.SigKey = sig, key
+		if !sentAt.IsZero() {
+			l.SentAt = sentAt
+		}
+	})
+	return err
+}
+
 func (s *Service) Pins() (map[string]store.Pin, error) { return s.store.Pins() }
 
 func (s *Service) SigKeys() ([]store.SigKey, map[[32]byte]bool, error) { return s.store.SigKeys() }
+func (s *Service) V2Radios() (map[[32]byte]uint32, error)              { return s.store.V2Radios() }
 func (s *Service) BindSigKey(k store.SigKey, at time.Time) error       { return s.store.BindSigKey(k, at) }
 func (s *Service) ProveSigKey(key, radio [32]byte) error               { return s.store.ProveSigKey(key, radio) }
 func (s *Service) RevokeSigKey(key [32]byte, ts uint32) error          { return s.store.RevokeSigKey(key, ts) }
@@ -632,6 +644,9 @@ func (s *Service) loadSums() error {
 }
 
 func (s *Service) Title(c store.Convo) string {
+	if c.IsParked() {
+		return "removed channel"
+	}
 	if strings.HasPrefix(string(c), "ch:") {
 		var idx int
 		fmt.Sscanf(string(c), "ch:%d", &idx)

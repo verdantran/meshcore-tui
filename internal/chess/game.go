@@ -112,7 +112,9 @@ func Games(entries []Entry) []*Game {
 	byID := map[string]*Game{}
 	var order []*Game
 	cands := map[*Game][]candidate{}
-	var syncs = map[*Game]Msg{}
+	syncs := map[*Game]Msg{}
+	offers := map[*Game][]Offer{}
+	accepts := map[*Game][]Offer{}
 	for _, e := range entries {
 		msg, ok := Parse(e.Text)
 		if !ok {
@@ -126,47 +128,74 @@ func Games(entries []Entry) []*Game {
 		}
 		switch msg.Kind {
 		case KindNew:
-			g.Mine = msg.Colour
-			if !e.Mine {
-				g.Mine = msg.Colour.Other()
+			if g.Mine == NoColour {
+				g.Mine = msg.Colour
+				if !e.Mine {
+					g.Mine = msg.Colour.Other()
+				}
 			}
 		case KindMove:
 			cands[g] = append(cands[g], candidate{msg, e})
 		case KindSync:
-			syncs[g], g.syncedAt, g.synced = msg, e.At, true
+			if _, err := FromFEN(msg.FEN); err == nil {
+				syncs[g], g.syncedAt, g.synced = msg, e.At, true
+			}
 		case KindResign:
 			if g.End == nil {
 				g.End = &End{Why: EndResign, Mine: e.Mine, At: e.At}
 			}
 		case KindDrawAccept:
-			if g.End == nil {
-				g.End = &End{Why: EndDrawAgreed, At: e.At}
-			}
+			accepts[g] = append(accepts[g], Offer{Mine: e.Mine, At: e.At})
 		case KindDrawOffer:
-			g.Offer = &Offer{Mine: e.Mine, At: e.At}
+			offers[g] = append(offers[g], Offer{Mine: e.Mine, At: e.At})
 		}
 	}
 	for _, g := range order {
-		g.replay(cands[g], syncs[g])
+		g.replay(cands[g], syncs[g], offers[g], accepts[g])
 	}
 	return order
 }
 
 // Latest is the newest game in a conversation, the one a board shows, or nil if there's none.
+// Only the newest game's entries are replayed so old games don't slow down redraws.
 func Latest(entries []Entry) *Game {
-	gs := Games(entries)
+	sorted := slices.Clone(entries)
+	slices.SortStableFunc(sorted, func(a, b Entry) int { return a.At.Compare(b.At) })
+	seen := map[string]bool{}
+	lastID := ""
+	for _, e := range sorted {
+		if msg, ok := Parse(e.Text); ok && !seen[msg.Game] {
+			seen[msg.Game] = true
+			lastID = msg.Game
+		}
+	}
+	if lastID == "" {
+		return nil
+	}
+	var latest []Entry
+	for _, e := range sorted {
+		if msg, ok := Parse(e.Text); ok && msg.Game == lastID {
+			latest = append(latest, e)
+		}
+	}
+	gs := Games(latest)
 	if len(gs) == 0 {
 		return nil
 	}
 	return gs[len(gs)-1]
 }
 
-func (g *Game) replay(cands []candidate, sync Msg) {
+const maxReplayPlies = 2000
+
+func (g *Game) replay(cands []candidate, sync Msg, offers, accepts []Offer) {
 	byPly := map[int]candidate{}
 	var plies []int // in the order each ply was first heard, which decides the colour a lost challenge implies
 	for _, c := range cands {
 		if g.synced && c.entry.At.Before(g.syncedAt) {
 			continue
+		}
+		if g.Mine != NoColour && c.entry.Mine != ((c.msg.Ply%2 == 0) == (g.Mine == White)) {
+			continue // ignore a move sent by the wrong side for this ply
 		}
 		had, ok := byPly[c.msg.Ply]
 		if !ok {
@@ -184,7 +213,7 @@ func (g *Game) replay(cands []candidate, sync Msg) {
 	}
 	seen := map[string]int{g.Pos.repetitionKey(): 1}
 	repeated := false
-	for {
+	for steps := 0; steps < maxReplayPlies; steps++ {
 		c, ok := byPly[g.Ply]
 		if !ok {
 			break
@@ -235,9 +264,61 @@ func (g *Game) replay(cands []candidate, sync Msg) {
 			}
 		}
 	}
-	if last, ok := g.Last(); ok && g.Offer != nil && last.Entry.At.After(g.Offer.At) {
-		g.Offer = nil // a move after the offer turns it down
+	// Match draw offers and accepts against played moves in chronological order so an offer declined
+	// by playing a move cannot be accepted later, and a sync clears any offers/accepts sent before it.
+	var liveOffers, liveAccepts []Offer
+	for _, o := range offers {
+		if !g.synced || !o.At.Before(g.syncedAt) {
+			liveOffers = append(liveOffers, o)
+		}
 	}
+	for _, a := range accepts {
+		if !g.synced || !a.At.Before(g.syncedAt) {
+			liveAccepts = append(liveAccepts, a)
+		}
+	}
+	moveTimes := make([]time.Time, len(g.Played))
+	for i, p := range g.Played {
+		moveTimes[i] = p.Entry.At
+	}
+	slices.SortFunc(moveTimes, time.Time.Compare)
+	var open *Offer
+	oi, ai, mi := 0, 0, 0
+	for oi < len(liveOffers) || ai < len(liveAccepts) || mi < len(moveTimes) {
+		var nextKind int // 1 offer, 2 accept, 3 move
+		var nextAt time.Time
+		pick := func(kind int, at time.Time) {
+			if nextKind == 0 || at.Before(nextAt) {
+				nextKind, nextAt = kind, at
+			}
+		}
+		if mi < len(moveTimes) {
+			pick(3, moveTimes[mi])
+		}
+		if oi < len(liveOffers) {
+			pick(1, liveOffers[oi].At)
+		}
+		if ai < len(liveAccepts) {
+			pick(2, liveAccepts[ai].At)
+		}
+		switch nextKind {
+		case 1:
+			o := liveOffers[oi]
+			open = &o
+			oi++
+		case 2:
+			a := liveAccepts[ai]
+			if open != nil && open.Mine != a.Mine && (g.End == nil || a.At.Before(g.End.At)) {
+				g.End = &End{Why: EndDrawAgreed, At: a.At}
+				open = nil
+			}
+			ai++
+		case 3:
+			open = nil // a played move declines any open draw offer
+			mi++
+		}
+	}
+	g.Offer = open
 	if g.End == nil {
 		// In chess.js's order, which meshcore-companion names the end by.
 		switch out := g.Pos.Outcome(); {

@@ -29,7 +29,7 @@ func (h *harness) prove(real bool) {
 	} else {
 		copy(sig[:], ed25519.Sign(newSigner("impostor").priv, data))
 	}
-	h.m.Update(radioCheckedMsg{key: h.m.ready.Self.PubKey, data: data, sig: sig})
+	h.m.Update(radioCheckedMsg{gen: h.m.trustGen, key: h.m.ready.Self.PubKey, data: data, sig: sig})
 	h.settle()
 }
 
@@ -88,7 +88,7 @@ func TestACheckThatFailsIsntADifferentRadio(t *testing.T) {
 	h := newHarness(t)
 	h.until("checked", func() bool { return h.m.trust != trustChecking })
 	h.onDevice("BLE", "AA:BB", radio.KeyHex(h.m.ready.Self.PubKey[:]))
-	h.m.Update(radioCheckedMsg{key: h.m.ready.Self.PubKey, err: errors.New("a 61-byte frame is more than this Bluetooth link carries")})
+	h.m.Update(radioCheckedMsg{gen: h.m.trustGen, key: h.m.ready.Self.PubKey, err: errors.New("a 61-byte frame is more than this Bluetooth link carries")})
 	h.settle()
 	if h.m.trust != trustUnproven || strings.Contains(plainLog(h), "DIFFERENT RADIO") || !strings.Contains(h.m.trustText(), "didn't go through") {
 		t.Errorf("a check that couldn't run leaves it unverified, saying why: %v %q", h.m.trust, h.m.trustText())
@@ -117,14 +117,42 @@ func TestADifferentKeyIsFlagged(t *testing.T) {
 	}
 }
 
-func TestFirstConnectionSavesTheKey(t *testing.T) {
+func TestNewRadioNeedsTrustBeforeSavedPasswords(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.until("checked", func() bool { return h.m.trust != trustChecking })
+	h.onDevice("BLE", "AA:BB:CC", "")
+	h.prove(true)
+	if h.m.trust != trustNew || h.m.opt.Config.Devices[0].Key != "" {
+		t.Fatalf("an unseen BLE radio must not be auto-trusted or pinned: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
+	}
+	if safe, why := h.m.savedPasswordsOK(); safe || !strings.Contains(why, ":radio trust") {
+		t.Fatalf("new BLE radio must not get saved passwords automatically: %v %q", safe, why)
+	}
+
+	// Watched nodes don't auto-send saved passwords to an untrusted new radio.
+	dundry := h.contact("Dundry")
+	h.m.opt.Keychain.Set(dundry.Key, "password")
+	h.m.opt.Config.Admin.Watch = []string{radio.KeyHex(dundry.Key[:])}
+	h.m.pollWatched()
+	if sess, ok := h.m.admin.Find(dundry.Key); ok && sess.State != 0 {
+		t.Fatalf("saved password was sent to an untrusted new radio: %v", sess.State)
+	}
+
+	// Explicit :radio trust verifies and pins the BLE key.
+	h.keys(":")
+	h.typeLine("radio trust")
+	h.until("rechecked", func() bool { return h.m.trust != trustChecking })
+	key := radio.KeyHex(h.m.ready.Self.PubKey[:])
+	if h.m.trust != trustVerified || h.m.opt.Config.Devices[0].Key != key {
+		t.Errorf("trusted and saved after :radio trust: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
+	}
+
+	// A new USB radio is trusted and pinned automatically on first connect.
 	h.onDevice("USB", "/dev/cu.test", "")
 	h.prove(true)
-	if h.m.trust != trustVerified || h.m.opt.Config.Devices[0].Key != radio.KeyHex(h.m.ready.Self.PubKey[:]) {
-		t.Errorf("the key it proved is saved: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
+	if h.m.trust != trustVerified || h.m.opt.Config.Devices[0].Key != key {
+		t.Errorf("new USB radio should auto-trust and pin: %v %q", h.m.trust, h.m.opt.Config.Devices[0].Key)
 	}
 }
 
@@ -170,6 +198,32 @@ func TestTheSameKeyAtAnotherBluetoothAddress(t *testing.T) {
 	}
 	if h.m.opt.Config.Devices[0].Key != "" {
 		t.Error("its key isn't saved for the new address")
+	}
+}
+
+func TestStaleRadioCheckAndStickyRenewRejected(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.until("checked", func() bool { return h.m.trust != trustChecking })
+	key := radio.KeyHex(h.m.ready.Self.PubKey[:])
+	h.onDevice("USB", "/dev/cu.test", key)
+
+	// A stale radioCheckedMsg from before radio.Restored is ignored.
+	oldGen := h.m.trustGen
+	h.m.Update(eventMsg{radio.Restored{}})
+	data := []byte(checkDomain + "old")
+	sig, _ := h.s.Sign(context.Background(), data)
+	h.m.Update(radioCheckedMsg{gen: oldGen, key: h.m.ready.Self.PubKey, data: data, sig: sig})
+	if h.m.trust != trustChecking {
+		t.Fatalf("stale challenge reply verified reconnected radio: %v", h.m.trust)
+	}
+
+	// A failed :radio trust check clears renewKey so it cannot stick to the next radio.
+	h.onDevice("USB", "/dev/cu.new", "")
+	h.m.renewKey = true
+	h.m.Update(radioCheckedMsg{gen: h.m.trustGen, key: h.m.ready.Self.PubKey, err: errors.New("timeout")})
+	if h.m.renewKey {
+		t.Error("failed check left renewKey set")
 	}
 }
 

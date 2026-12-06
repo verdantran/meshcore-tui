@@ -152,6 +152,29 @@ func TestAdminLoginAndStatus(t *testing.T) {
 	}
 }
 
+func TestAdminConfirmRedactsSecrets(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.keys("5")
+	_, sess := h.login("Dundry", "password")
+	h.idle(sess)
+	h.m.setPane(paneConsole)
+	for _, cmd := range []string{"password hunter2", "set prv.key deadbeefcafebabe"} {
+		h.typeLine(cmd)
+		scr := h.screen()
+		if h.m.adm.prompt != promptConfirm {
+			t.Fatalf("%q didn't ask for confirmation:\n%s", cmd, scr)
+		}
+		if strings.Contains(strings.ToLower(scr), "hunter2") || strings.Contains(strings.ToLower(scr), "deadbeefcafebabe") {
+			t.Errorf("confirmation modal leaked plaintext secret for %q:\n%s", cmd, scr)
+		}
+		if !strings.Contains(scr, "••••••") {
+			t.Errorf("confirmation modal should show redacted dots for %q:\n%s", cmd, scr)
+		}
+		h.key(tea.KeyEscape)
+	}
+}
+
 func TestAdminSettings(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)

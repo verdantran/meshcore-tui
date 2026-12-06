@@ -28,11 +28,13 @@ var (
 type Console struct {
 	rw    io.ReadWriteCloser
 	lines chan string
+	done  chan struct{}
+	once  sync.Once
 	mu    sync.Mutex
 }
 
 func NewConsole(rw io.ReadWriteCloser) *Console {
-	c := &Console{rw: rw, lines: make(chan string, 1024)}
+	c := &Console{rw: rw, lines: make(chan string, 1024), done: make(chan struct{})}
 	go c.read()
 	return c
 }
@@ -41,6 +43,7 @@ func NewConsole(rw io.ReadWriteCloser) *Console {
 const (
 	maxLine  = 4096
 	maxReply = 1 << 20
+	maxLines = 20000
 )
 
 // read splits the port into lines, cutting each at maxLine and dropping the rest of it.
@@ -58,15 +61,25 @@ func (c *Console) read() {
 				return
 			}
 		}
-		c.lines <- l
+		select {
+		case c.lines <- l:
+		case <-c.done:
+			return
+		}
 	}
 }
 
-func (c *Console) Close() error { return c.rw.Close() }
+func (c *Console) Close() error {
+	c.once.Do(func() { close(c.done) })
+	return c.rw.Close()
+}
 
 // Run sends a command and returns what the node printed after echoing it. until, if given, ends
 // the reply early at a line it accepts, for long output such as the log.
 func (c *Console) Run(ctx context.Context, cmd string, until func(string) bool) ([]string, error) {
+	if strings.ContainsAny(cmd, "\r\n\x00") {
+		return nil, errors.New("console command cannot contain line breaks or NUL bytes")
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for drained := false; !drained; {
@@ -93,8 +106,9 @@ func (c *Console) Run(ctx context.Context, cmd string, until func(string) bool) 
 				return out, ErrClosed
 			}
 			if heard || strings.TrimSpace(l) != strings.TrimSpace(cmd) { // the first line is normally the echo
-				if size += len(l); size > maxReply && !full {
+				if size += len(l) + 1; (size > maxReply || len(out) >= maxLines) && !full {
 					out, full = append(out, "… output cut at 1 MB"), true
+					return out, nil
 				}
 				if !full {
 					out = append(out, l)

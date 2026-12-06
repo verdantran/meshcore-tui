@@ -111,6 +111,9 @@ func (s Setting) Validate(v string) error {
 		}
 		return nil
 	}
+	if strings.ContainsAny(v, "\r\n\x00") {
+		return fmt.Errorf("%s cannot contain line breaks or NUL bytes", s.Label)
+	}
 	switch s.Kind {
 	case KindBool:
 		if v != "on" && v != "off" {

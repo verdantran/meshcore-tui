@@ -262,7 +262,8 @@ func (s *Service) follow(was, now []radio.Channel) error {
 		}
 	}
 	for secret, idx := range at {
-		moves[store.ParkedConvo(secret)] = store.ChannelConvo(idx) // a no-op unless it was set aside
+		moves[store.LegacyParkedConvo(secret)] = store.ChannelConvo(idx) // re-attach rows parked before hashing
+		moves[store.ParkedConvo(secret)] = store.ChannelConvo(idx)       // a no-op unless it was set aside
 	}
 	err := s.store.MoveConvos(s.device, moves)
 	s.sums = nil

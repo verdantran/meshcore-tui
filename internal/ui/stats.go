@@ -153,6 +153,9 @@ func (m *Model) renderStats(w, rows int) []string {
 	}
 	out := append(left, "")
 	out = append(out, right...)
+	if rows <= 0 {
+		return nil
+	}
 	if len(out) > rows {
 		rs := &m.rstats
 		rs.scroll = min(rs.scroll, len(out)-rows)

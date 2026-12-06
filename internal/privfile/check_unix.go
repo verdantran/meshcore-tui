@@ -38,21 +38,28 @@ func parents(dir string) error {
 			stop[h] = true
 		}
 	}
+	if lfi, err := os.Lstat(abs); err != nil {
+		return err
+	} else if lfi.Mode()&fs.ModeSymlink != 0 {
+		if st, ok := lfi.Sys().(*syscall.Stat_t); ok && st.Uid != 0 && !mine(lfi) {
+			return fmt.Errorf("%s is a symlink belonging to another user, so it can't hold private files", dir)
+		}
+	}
 	for _, p := range []string{abs, real} {
-		for d := filepath.Dir(p); !stop[d]; d = filepath.Dir(d) {
+		for d := filepath.Dir(p); ; d = filepath.Dir(d) {
 			fi, err := os.Lstat(d)
 			if err != nil {
 				return err
 			}
-			if fi.Mode()&fs.ModeSymlink == 0 { // the link's own folder is checked next, its target in real
-				if st, ok := fi.Sys().(*syscall.Stat_t); ok && st.Uid != 0 && !mine(fi) {
-					return fmt.Errorf("%s, above %s, belongs to another user, so it can't hold private files", d, dir)
-				}
+			if st, ok := fi.Sys().(*syscall.Stat_t); ok && st.Uid != 0 && !mine(fi) {
+				return fmt.Errorf("%s, above %s, belongs to another user, so it can't hold private files", d, dir)
+			}
+			if fi.Mode()&fs.ModeSymlink == 0 { // symlink mode bits are 0777 on Linux; its target is checked in real
 				if fi.Mode().Perm()&0o022 != 0 && fi.Mode()&fs.ModeSticky == 0 {
 					return fmt.Errorf("others can write to %s, above %s, so it can't hold private files", d, dir)
 				}
 			}
-			if d == filepath.Dir(d) {
+			if stop[d] || d == filepath.Dir(d) {
 				break
 			}
 		}
@@ -72,6 +79,14 @@ func own(path string, f *os.File) error {
 		return f.Chmod(0o600)
 	}
 	return nil
+}
+
+func openNoFollow(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+}
+
+func openNonBlock(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 }
 
 func mine(fi fs.FileInfo) bool {

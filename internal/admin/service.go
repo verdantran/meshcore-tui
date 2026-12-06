@@ -124,10 +124,11 @@ type Session struct {
 	PacketLog    *PacketLog        // the last log read over USB
 	PacketLogAt  time.Time
 
-	inflight *Command
-	queue    []*Command
-	held     int // the timed-out command whose late window is open; the queue waits until it shuts
-	owed     int // replies still due from commands that timed out
+	inflight   *Command
+	queue      []*Command
+	held       int // the timed-out command whose late window is open; the queue waits until it shuts
+	owed       int // replies still due from commands that timed out
+	owedSecret int // how many of those owed replies were secret reads (e.g. get guest.password)
 }
 
 func (s *Session) Latest() (StatusPoint, bool) {
@@ -235,7 +236,7 @@ func (s *Service) Login(c radio.Contact, password string, now time.Time) *Job {
 func (s *Service) Logout(key [32]byte) {
 	if sess, ok := s.sessions[key]; ok {
 		sess.State, sess.Admin, sess.Level = LoggedOut, false, 0
-		sess.queue, sess.inflight, sess.held, sess.owed = nil, nil, 0, 0
+		sess.queue, sess.inflight, sess.held, sess.owed, sess.owedSecret = nil, nil, 0, 0, 0
 	}
 }
 
@@ -389,13 +390,16 @@ func (s *Service) OnBinary(r radio.BinaryReply, now time.Time) (*Session, *Job) 
 // Command queues console text for a node and returns it if it can go out now.
 // Replies carry no ID, so each node has one command in flight and replies are matched in order.
 func (s *Service) Command(key [32]byte, text, purpose string, now time.Time) *Command {
+	if strings.ContainsAny(text, "\r\n\x00") {
+		return nil
+	}
 	sess, ok := s.sessions[key]
 	if !ok {
 		return nil
 	}
 	s.nextID++
 	cmd := &Command{ID: s.nextID, Key: key, Text: text, Purpose: purpose, Silent: Silent(text)}
-	sess.Console = appendLine(sess.Console, Line{At: now, Out: true, Text: redact(text)})
+	sess.Console = appendLine(sess.Console, Line{At: now, Out: true, Text: Redact(text)})
 	if strings.HasPrefix(purpose, "get ") {
 		k := strings.TrimPrefix(purpose, "get ")
 		v := sess.Settings[k]
@@ -404,6 +408,23 @@ func (s *Service) Command(key [32]byte, text, purpose string, now time.Time) *Co
 	}
 	sess.queue = append(sess.queue, cmd)
 	return s.nextCommand(sess, now)
+}
+
+func secretKey(k string) bool {
+	k = strings.ToLower(strings.TrimSpace(k))
+	if k == "prv.key" || k == "password" {
+		return true
+	}
+	st, ok := Lookup(k)
+	return ok && st.Kind == KindPassword
+}
+
+func secretGet(text, purpose string) bool {
+	if k, ok := strings.CutPrefix(purpose, "get "); ok && secretKey(k) {
+		return true
+	}
+	f := strings.Fields(strings.ToLower(text))
+	return len(f) >= 2 && f[0] == "get" && secretKey(f[1])
 }
 
 // Secret reports whether a console command carries a password or key, which is never shown or kept.
@@ -417,11 +438,11 @@ func Secret(text string) bool {
 	case f[0] != "set" || len(f) < 2:
 		return false
 	}
-	st, ok := Lookup(f[1])
-	return f[1] == "prv.key" || f[1] == "password" || ok && st.Kind == KindPassword
+	return secretKey(f[1])
 }
 
-func redact(text string) string {
+// Redact replaces any password or private key in a console command with dots.
+func Redact(text string) string {
 	if !Secret(text) {
 		return text
 	}
@@ -429,7 +450,15 @@ func redact(text string) string {
 	if strings.EqualFold(f[0], "set") {
 		return f[0] + " " + f[1] + " ••••••"
 	}
-	return f[0] + " ••••••"
+	return "password ••••••"
+}
+
+func redactPasswordEcho(text string) (string, bool) {
+	trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), ">"))
+	if strings.HasPrefix(strings.ToLower(trimmed), "password now:") {
+		return "password now: ••••••", true
+	}
+	return text, false
 }
 
 // Silent reports whether a command makes the node go away without replying.
@@ -502,13 +531,16 @@ func (s *Service) OnReply(from [6]byte, text string, now time.Time) (sess *Sessi
 		}
 		return sess, nil, s.nextCommand(sess, now)
 	case c == nil:
+		if r, ok := redactPasswordEcho(text); ok {
+			text = r
+		}
 		sess.Console = appendLine(sess.Console, Line{At: now, Text: text}) // unsolicited, keep it anyway
 		return sess, nil, nil
 	case c.Purpose == purposeSync && !strings.Contains(text, "(Build"):
 		s.lateReply(sess, text, now)
 		return sess, nil, nil
 	case c.Purpose == purposeSync:
-		sess.owed = 0
+		sess.owed, sess.owedSecret = 0, 0
 	}
 	s.settle(sess, text, false, now)
 	return sess, c, s.nextCommand(sess, now)
@@ -516,6 +548,14 @@ func (s *Service) OnReply(from [6]byte, text string, now time.Time) (sess *Sessi
 
 func (s *Service) lateReply(sess *Session, text string, now time.Time) {
 	sess.owed = max(sess.owed-1, 0)
+	if r, ok := redactPasswordEcho(text); ok {
+		text = r
+	} else if sess.owedSecret > 0 {
+		sess.owedSecret--
+		if !strings.HasPrefix(text, "Error") && !strings.HasPrefix(text, "Unknown") {
+			text = "> ••••••"
+		}
+	}
 	sess.Console = appendLine(sess.Console, Line{At: now, Text: "late reply, not taken as an answer: " + text, Error: true})
 }
 
@@ -527,8 +567,12 @@ func (s *Service) CommandTimedOut(key [32]byte, id int, now time.Time) bool {
 		return false
 	}
 	sync := sess.inflight.Purpose == purposeSync
+	wasSecret := secretGet(sess.inflight.Text, sess.inflight.Purpose)
 	s.settle(sess, fmt.Sprintf("no reply after %s", CommandTimeout), true, now)
 	sess.held, sess.owed = id, sess.owed+1
+	if wasSecret {
+		sess.owedSecret++
+	}
 	if sync {
 		for _, c := range sess.queue {
 			sess.inflight = c
@@ -554,15 +598,22 @@ func (s *Service) settle(sess *Session, text string, failed bool, now time.Time)
 	c := sess.inflight
 	sess.inflight = nil
 	errLine := failed || strings.HasPrefix(text, "Error") || strings.HasPrefix(text, "Unknown")
-	if Secret(c.Text) && strings.HasPrefix(text, "password now:") {
-		text = "password now: ••••••" // the firmware echoes the new password
+	consoleText := text
+	if r, ok := redactPasswordEcho(text); Secret(c.Text) && ok {
+		text, consoleText = r, r // the firmware echoes the new password
+	} else if !failed && !errLine && secretGet(c.Text, c.Purpose) {
+		if val, err := ParseGet(text); err == nil && val == "" {
+			consoleText = "> "
+		} else {
+			consoleText = "> ••••••"
+		}
 	}
 	if c.Purpose == "log" && !failed {
 		pl := ParseLog(text)
 		sess.PacketLog, sess.PacketLogAt = &pl, now
-		text = fmt.Sprintf("read %d log entries; the Log screen sums them up", len(pl.Entries))
+		consoleText = fmt.Sprintf("read %d log entries; the Log screen sums them up", len(pl.Entries))
 	}
-	sess.Console = appendLine(sess.Console, Line{At: now, Text: text, Error: errLine})
+	sess.Console = appendLine(sess.Console, Line{At: now, Text: consoleText, Error: errLine})
 	switch {
 	case c.Purpose == "region" && !failed:
 		sess.Regions, sess.RegionsAt = ParseRegions(text), now
@@ -570,11 +621,11 @@ func (s *Service) settle(sess *Session, text string, failed bool, now time.Time)
 		k := strings.TrimPrefix(c.Purpose, "get ")
 		v := Value{At: now}
 		if failed {
-			v.Err = text
+			v.Err = untrusted.Line(text)
 		} else if val, err := ParseGet(text); err != nil {
-			v.Err = err.Error()
+			v.Err = untrusted.Line(err.Error())
 		} else {
-			v.Value = val
+			v.Value = untrusted.Line(val)
 		}
 		sess.Settings[k] = v
 	case strings.HasPrefix(c.Purpose, "set "):
@@ -587,7 +638,7 @@ func (s *Service) settle(sess *Session, text string, failed bool, now time.Time)
 			delete(sess.Pending, k)
 		} else {
 			v := sess.Settings[k]
-			v.Err = err.Error()
+			v.Err = untrusted.Line(err.Error())
 			sess.Settings[k] = v
 		}
 	}
@@ -669,7 +720,7 @@ func (s *Service) Apply(key [32]byte, now time.Time) (*Command, bool) {
 func DescribeLPP(data []byte) []Reading {
 	readings, err := meshcore.LPPDecode(data)
 	if err != nil {
-		return []Reading{{Label: "telemetry", Value: "couldn't decode: " + err.Error()}}
+		return []Reading{{Label: "telemetry", Value: "couldn't decode: " + untrusted.Line(err.Error())}}
 	}
 	var out []Reading
 	for _, r := range readings {

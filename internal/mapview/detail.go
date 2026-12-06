@@ -29,22 +29,34 @@ const (
 	MaxTiles     = 400 // far more than any mesh needs, and well inside OpenFreeMap's limit
 	tileExtent   = 4096.0
 
-	maxTile      = 32 << 20  // a tile unzipped; the largest seen is under 1 MB
-	maxDetail    = 512 << 20 // the saved detail unzipped, for MaxTiles of the busiest tiles
-	maxResponse  = 8 << 20
-	fetchTimeout = 30 * time.Second
+	maxTile           = 32 << 20  // a tile unzipped; the largest seen is under 1 MB
+	maxDetail         = 128 << 20 // the saved detail unzipped, for MaxTiles of the busiest tiles
+	maxDetailFeatures = 500_000   // aggregate decoded feature cap across a Fetch
+	maxDetailPoints   = 2_000_000 // aggregate decoded vertex cap across a Fetch
+	maxResponse       = 8 << 20
+	fetchTimeout      = 30 * time.Second
 )
 
 // Tile is an x, y at DetailZoom.
 type Tile [2]int
 
-// TilesFor lists the tiles covering a box, which may run past ±180.
+// TilesFor lists the tiles covering a box, which may run past ±180. Capped at MaxTiles+1 so huge
+// boxes can't allocate millions of entries before Fetch rejects them.
 func TilesFor(b Box) []Tile {
 	n := 1 << DetailZoom
+	x0, x1 := tileX(b[0]), tileX(b[2])
+	if x1-x0 >= n {
+		x1 = x0 + n - 1
+	}
+	y0 := min(max(tileY(b[3]), 0), n-1)
+	y1 := min(max(tileY(b[1]), 0), n-1)
 	var out []Tile
-	for x := tileX(b[0]); x <= tileX(b[2]); x++ {
-		for y := tileY(b[3]); y <= tileY(b[1]); y++ {
+	for x := x0; x <= x1; x++ {
+		for y := y0; y <= y1; y++ {
 			out = append(out, Tile{((x % n) + n) % n, y})
+			if len(out) > MaxTiles {
+				return out
+			}
 		}
 	}
 	return out
@@ -124,7 +136,7 @@ func (d *Detail) Missing(b Box) []Tile {
 }
 
 func LoadDetail(path string) (*Detail, error) {
-	f, err := os.Open(path)
+	f, err := privfile.Open(path)
 	if err != nil {
 		return nil, err
 	}
@@ -228,8 +240,10 @@ func (f Fetcher) Fetch(ctx context.Context, d *Detail, tiles []Tile, progress fu
 	}
 	out := &Detail{Lines: map[string][][][2]float64{}}
 	if d != nil {
-		*out = *d
-		out.Lines = map[string][][][2]float64{}
+		out.Tiles = append([]Tile(nil), d.Tiles...)
+		out.Sea = append([][][2]float64(nil), d.Sea...)
+		out.Islands = append([][][2]float64(nil), d.Islands...)
+		out.Places = append([]Place(nil), d.Places...)
 		for k, v := range d.Lines {
 			out.Lines[k] = append([][][2]float64(nil), v...)
 		}
@@ -251,7 +265,7 @@ func (f Fetcher) Fetch(ctx context.Context, d *Detail, tiles []Tile, progress fu
 			cache := filepath.Join(f.Dir, fmt.Sprintf("%d-%d-%d.pbf", DetailZoom, t[0], t[1]))
 			data, err := []byte(nil), error(os.ErrNotExist)
 			if f.Dir != "" {
-				data, err = os.ReadFile(cache)
+				data, err = privfile.Read(cache)
 			}
 			fresh := 0
 			if err != nil && ctx.Err() == nil {
@@ -276,7 +290,9 @@ func (f Fetcher) Fetch(ctx context.Context, d *Detail, tiles []Tile, progress fu
 				return
 			}
 			total += fresh
-			out.addTile(t, layers)
+			if out.features() < maxDetailFeatures && out.points() < maxDetailPoints {
+				out.addTile(t, layers)
+			}
 			out.Tiles = append(out.Tiles, t)
 			done++
 			if progress != nil {
@@ -302,6 +318,30 @@ func (f Fetcher) ClearCache() error {
 		return nil
 	}
 	return os.RemoveAll(f.Dir)
+}
+
+func (d *Detail) features() int {
+	n := len(d.Sea) + len(d.Islands) + len(d.Places)
+	for _, ls := range d.Lines {
+		n += len(ls)
+	}
+	return n
+}
+
+func (d *Detail) points() int {
+	n := len(d.Places)
+	for _, r := range d.Sea {
+		n += len(r)
+	}
+	for _, r := range d.Islands {
+		n += len(r)
+	}
+	for _, ls := range d.Lines {
+		for _, r := range ls {
+			n += len(r)
+		}
+	}
+	return n
 }
 
 func (d *Detail) addTile(t Tile, layers []mvtLayer) {
@@ -345,7 +385,10 @@ func (d *Detail) addTile(t Tile, layers []mvtLayer) {
 				if name == "" {
 					name, _ = f.Props["name"].(string)
 				}
-				if f.Type == mvtPoint && rank > 0 && name != "" && len(f.Parts) > 0 && len(f.Parts[0]) > 0 {
+				if len(name) > 256 {
+					name = name[:256]
+				}
+				if f.Type == mvtPoint && rank > 0 && name != "" && len(f.Parts) > 0 && len(f.Parts[0]) > 0 && len(d.Places) < 50_000 {
 					q := ll(f.Parts[0][0])
 					d.Places = append(d.Places, Place{Name: untrusted.Line(name), Lat: q[1], Lon: q[0], Rank: rank})
 				}

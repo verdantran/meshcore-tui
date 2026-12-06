@@ -17,6 +17,7 @@ import (
 	"github.com/verdantran/meshcore-tui/internal/motion"
 	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/theme"
+	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
 
 func (m *Model) View() tea.View {
@@ -75,7 +76,7 @@ func (m *Model) View() tea.View {
 	}
 	v.WindowTitle = "meshcore-tui"
 	if m.ready.Self.Name != "" {
-		v.WindowTitle = "meshcore-tui · " + m.ready.Self.Name
+		v.WindowTitle = "meshcore-tui · " + untrusted.Line(m.ready.Self.Name)
 	}
 	return v
 }
@@ -104,8 +105,8 @@ func drawable(frame string) string {
 	return b.String()
 }
 
-// plainFrame reports a frame of nothing but text, line breaks and CSI sequences, which the renderer parses and
-// keeps only for colour; anything else goes through drawable's parser.
+// plainFrame reports a frame of nothing but text, line breaks and SGR (CSI ... m) colour sequences;
+// anything else goes through drawable's parser.
 func plainFrame(frame string) bool {
 	if !utf8.ValidString(frame) {
 		return false
@@ -116,6 +117,14 @@ func plainFrame(frame string) bool {
 			if i+1 == len(frame) || frame[i+1] != '[' {
 				return false
 			}
+			j := i + 2
+			for j < len(frame) && frame[j] >= 0x30 && frame[j] <= 0x3b {
+				j++ // SGR parameter bytes only (0-9:;) — reject private prefixes (< = > ?) and intermediates
+			}
+			if j >= len(frame) || frame[j] != 'm' {
+				return false
+			}
+			i = j
 		case c < 0x20 && c != '\n', c == 0x7f:
 			return false
 		case c == 0xc2 && frame[i+1] <= 0x9f: // U+0080–U+009F, and valid UTF-8 means a byte follows
@@ -126,7 +135,9 @@ func plainFrame(frame string) bool {
 }
 
 // oneLine keeps a row on its row, whatever reached it.
-func oneLine(s string) string { return strings.ReplaceAll(s, "\n", " ") }
+func oneLine(s string) string {
+	return strings.NewReplacer("\n", " ", "\u2028", " ", "\u2029", " ").Replace(s)
+}
 
 // renderWidth measures text as the renderer lays it out: per character, as wcwidth does, unless the terminal
 // says it clusters graphemes (mode 2027).
@@ -245,10 +256,10 @@ func (m *Model) panel(title string, body []string, w, h int, accent theme.RGB, f
 		edge = accent
 	}
 	paint := func(s string) string { return th.Paint(edge, false, s) }
-	head := th.Paint(accent, true, "▌") + th.Paint(th.Muted, true, truncate(title, w-6)+" ")
+	head := th.Paint(accent, true, "▌") + th.Paint(th.Muted, true, truncate(title, max(w-6, 0))+" ")
 	top := paint(tl+hz) + head + paint(strings.Repeat(hz, max(w-4-visibleWidth(head), 0))+hz+tr)
 	out := []string{top}
-	inner := w - 4
+	inner := max(w-4, 0)
 	// A row must never contain a line break, or the panel would draw taller than it thinks.
 	var rows []string
 	for _, b := range body {
@@ -275,10 +286,10 @@ func (m *Model) bodyHeight() int { return max(m.h-2-footerRows, 3) }
 
 // mainHeight is what's left of the body for the screens once the frames pane takes its share.
 func (m *Model) mainHeight(h int) int {
-	if m.debug {
-		return h - max(h*2/5, 6)
+	if m.debug && h >= 10 {
+		return max(h-max(h*2/5, 6), 3)
 	}
-	return h
+	return max(h, 3)
 }
 
 func (m *Model) renderMain() []string {
@@ -430,12 +441,12 @@ func (m *Model) body(w, h int) []string {
 	th := m.th
 	mainH := m.mainHeight(h)
 	var debug []string
-	if m.debug {
+	if m.debug && h-mainH >= 3 {
 		debug = m.panel("RAW RADIO LOG", m.frameLines(h-mainH-2, w-4), w, h-mainH, th.Cyan, false)
 	}
 
 	if m.help {
-		lines, room := m.helpLines(), mainH-2
+		lines, room := m.helpLines(), max(mainH-2, 1)
 		title := "HELP"
 		if m.opt.Version != "" {
 			title += " · meshcore-tui " + m.opt.Version
@@ -472,7 +483,7 @@ func (m *Model) screenBox(tab, w, h int, focused bool) []string {
 	if !focused {
 		accent = th.Muted
 	}
-	iw, ih := w-4, h-2
+	iw, ih := max(w-4, 0), max(h-2, 0)
 	var title string
 	var content []string
 	switch {
@@ -498,7 +509,7 @@ func (m *Model) screenBox(tab, w, h int, focused bool) []string {
 		title = tabNames[tab]
 		content = append(content, th.Fg(th.Yellow, true).Render("[UNAVAILABLE] ")+th.Fg(th.Muted, false).Render(pending[tab]))
 		content = append(content, "", th.Fg(th.Muted, true).Render("EVENT LOG"))
-		room := ih - len(content)
+		room := max(ih-len(content), 0)
 		start := max(len(m.log)-room, 0)
 		for _, l := range m.log[start:] {
 			content = append(content, m.logRow(l, false))
@@ -618,7 +629,7 @@ func ago(d time.Duration) string {
 func (m *Model) frameLines(n, w int) []string {
 	th := m.th
 	var out []string
-	start := max(len(m.frames)-n, 0)
+	start := max(len(m.frames)-max(n, 0), 0)
 	for _, f := range m.frames[start:] {
 		arrow, c := "→", th.Magenta
 		if f.Dir == radio.FromRadio {

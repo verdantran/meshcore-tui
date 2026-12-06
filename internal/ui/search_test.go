@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -76,5 +77,30 @@ func TestExportRunsInTheBackground(t *testing.T) {
 	data, _ := os.ReadFile(files[0])
 	if !strings.Contains(string(data), "Carol: purdown is back  (2 hops)  [unsigned]") || !strings.Contains(m.log[len(m.log)-1].text, "EXPORTED  1 message") {
 		t.Fatalf("export:\n%s\nlog: %s", data, m.log[len(m.log)-1].text)
+	}
+}
+
+func TestHighlightExpandingUnicodeDoesNotPanic(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newChatModel(t)
+	cases := []struct {
+		line, query string
+	}{
+		{"İ test", "test"},
+		{"İİİİ hello world", "world"},
+		{"Ⱥ Ⱦ findme", "findme"},
+		{"İ test", "i"},
+		{"*İ bold* and test", "test"},
+		{"bad\xffbyte test", "test"},
+	}
+	for _, tc := range cases {
+		plain, marks := emphasis(tc.line)
+		got := m.highlight(plain, tc.query, m.th.Text, marks)
+		if !utf8.ValidString(got) && !strings.Contains(tc.line, "\xff") {
+			t.Errorf("highlight(%q, %q) produced invalid UTF-8: %q", tc.line, tc.query, got)
+		}
+		if !strings.Contains(strings.ToLower(got), tc.query) && tc.query != "i" {
+			t.Errorf("highlight(%q, %q) lost match: %q", tc.line, tc.query, got)
+		}
 	}
 }

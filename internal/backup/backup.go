@@ -189,8 +189,8 @@ func (b *Backup) check() error {
 		switch {
 		case r.FreqKHz < 137_000 || r.FreqKHz > 1_020_000:
 			return errors.New("the frequency is outside what LoRa radios use")
-		case r.BwHz < 7_800 || r.BwHz > 500_000:
-			return errors.New("the bandwidth is out of range")
+		case !validBandwidth(r.BwHz):
+			return errors.New("the bandwidth isn't a valid LoRa bandwidth")
 		case r.SF < 5 || r.SF > 12:
 			return errors.New("the spreading factor must be 5 to 12")
 		case r.CR < 5 || r.CR > 8:
@@ -264,7 +264,20 @@ func (b *Backup) Key() ([64]byte, error) {
 	if err != nil || len(k) != 64 {
 		return [64]byte{}, errors.New("the private key in the backup isn't 128 hex characters")
 	}
-	return [64]byte(k), nil
+	var out [64]byte
+	copy(out[:], k)
+	if out == ([64]byte{}) {
+		return [64]byte{}, errors.New("the private key in the backup can't be all zeros")
+	}
+	return out, nil
+}
+
+func validBandwidth(hz uint32) bool {
+	switch hz {
+	case 7_800, 10_400, 15_600, 20_800, 31_250, 41_700, 62_500, 125_000, 250_000, 500_000:
+		return true
+	}
+	return false
 }
 
 func (c Channel) secret() ([16]byte, error) {

@@ -1025,6 +1025,9 @@ func (m *Model) mapTitle() string {
 
 func (m *Model) renderMap(w, h int) []string {
 	th, mv := m.th, &m.mapv
+	if w <= 0 || h <= 0 {
+		return nil
+	}
 	if mv.world == nil {
 		return []string{m.waiting("loading the world map…")}
 	}

@@ -140,7 +140,9 @@ func (m *Model) paletteKey(s string) {
 		if line == "" {
 			return
 		}
-		p.history = append(p.history, line)
+		if !paletteSecret(line) {
+			p.history = append(p.history, line)
+		}
 		m.runCommand(line)
 	case "tab":
 		p.input.set(m.completeInput(p.input.text))
@@ -154,6 +156,17 @@ func (m *Model) paletteKey(s string) {
 			m.refind()
 		}
 	}
+}
+
+// paletteSecret reports whether a command-bar line carries a secret that shouldn't sit in history.
+func paletteSecret(line string) bool {
+	f := strings.Fields(strings.ToLower(line))
+	if len(f) >= 3 && f[0] == "channel" && (f[1] == "add" || f[1] == "new") {
+		if len(f) >= 4 || strings.HasPrefix(f[2], "meshcore://") {
+			return true
+		}
+	}
+	return false
 }
 
 // paletteMove moves through the drop-down while it shows, and through history when it doesn't.

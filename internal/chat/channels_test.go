@@ -232,6 +232,62 @@ func TestHistoryFollowsChannelsBetweenSlots(t *testing.T) {
 	}
 }
 
+func TestParkedChannelSecretsNeverLeakIntoExports(t *testing.T) {
+	s := newService(t, 3, true)
+	secret := [16]byte{0xde, 0xad, 0xbe, 0xef, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc}
+	secretHex := hex.EncodeToString(secret[:])
+	if strings.Contains(string(store.ParkedConvo(secret)), secretHex) {
+		t.Fatalf("ParkedConvo exposes raw secret: %q", store.ParkedConvo(secret))
+	}
+	if got := s.Title(store.ParkedConvo(secret)); strings.Contains(got, "chx:") {
+		t.Errorf("Title exposes parked convo id: %q", got)
+	}
+
+	priv := radio.Channel{Idx: 1, Name: "SecretClub", Secret: secret}
+	pub := PublicChannel()
+	if err := s.ReplaceChannels([]radio.Channel{pub, priv}); err != nil {
+		t.Fatal(err)
+	}
+	s.Incoming(radio.Incoming{At: t0, Channel: true, ChannelIdx: 0, Text: "Carol: hi public"})
+	s.Incoming(radio.Incoming{At: t0, Channel: true, ChannelIdx: 1, Text: "Carol: top secret"})
+
+	// Removing SecretClub outside the app parks its history; :export all must exclude it.
+	if err := s.ReplaceChannels([]radio.Channel{pub}); err != nil {
+		t.Fatal(err)
+	}
+	// Also test a legacy raw-hex parked row in the database.
+	legacy := store.LegacyParkedConvo(secret)
+	if err := s.store.AddMessage(s.device, &store.Message{Convo: legacy, Sender: "Bob", Text: "legacy parked", SentAt: t0, RecvAt: t0}); err != nil {
+		t.Fatal(err)
+	}
+
+	var txt, js strings.Builder
+	if _, err := s.Export(&txt, "", false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Export(&js, "", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	for name, out := range map[string]string{"text": txt.String(), "json": js.String()} {
+		if strings.Contains(out, secretHex) || strings.Contains(out, "chx:") || strings.Contains(out, "top secret") || strings.Contains(out, "legacy parked") {
+			t.Errorf("%s export leaked parked channel data:\n%s", name, out)
+		}
+		if !strings.Contains(out, "hi public") {
+			t.Errorf("%s export missed active channel:\n%s", name, out)
+		}
+	}
+
+	// Rejoining SecretClub re-attaches both new hashed and legacy parked rows.
+	priv.Idx = 2
+	if err := s.ReplaceChannels([]radio.Channel{pub, priv}); err != nil {
+		t.Fatal(err)
+	}
+	msgs, err := s.store.Messages(s.device, store.ChannelConvo(2), 10)
+	if err != nil || len(msgs) != 2 {
+		t.Fatalf("rejoined channel should merge parked + legacy rows, got %d (%v)", len(msgs), err)
+	}
+}
+
 func TestPublicCanBeRejoined(t *testing.T) {
 	s := newService(t, 3, true)
 	pub := PublicChannel()

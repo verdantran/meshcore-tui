@@ -2,13 +2,14 @@ package ui
 
 import (
 	"github.com/verdantran/meshcore-tui/internal/chess"
+	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/store"
 )
 
 // chessMsg reads a direct message as a chess message. Chess is only played in direct messages, so the same text
-// in a channel is just text.
+// in a channel or room server is just text.
 func chessMsg(msg store.Message) (chess.Msg, bool) {
-	if msg.Convo.IsChannel() {
+	if msg.Convo.IsChannel() || msg.Signed {
 		return chess.Msg{}, false
 	}
 	return chess.Parse(msg.Text)
@@ -17,6 +18,11 @@ func chessMsg(msg store.Message) (chess.Msg, bool) {
 // shownText is a message as the conversation shows it: a chess message reads as what it does, as
 // meshcore-companion shows it, not as its raw text.
 func (m *Model) shownText(msg store.Message) string {
+	if m.chat != nil {
+		if ct, ok := m.chat.Contact(msg.Convo); ok && ct.Type == radio.TypeRoom {
+			return msg.Text
+		}
+	}
 	cm, ok := chessMsg(msg)
 	if !ok {
 		return msg.Text

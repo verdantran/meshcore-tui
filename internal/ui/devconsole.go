@@ -88,7 +88,10 @@ func consoleRisk(cmd string, transport string) string {
 // consoleSecret reports whether a command carries a secret, so it's shown masked and kept out of the history.
 func consoleSecret(cmd string) bool {
 	line := consoleLine(cmd)
-	for _, p := range []string{"set pin ", "set wifi.pwd ", "set prv.key ", "password "} {
+	if strings.HasPrefix(line, "password") {
+		return true
+	}
+	for _, p := range []string{"set pin ", "set wifi.pwd ", "set prv.key ", "set password ", "set guest.password ", "set ro.password ", "set bridge.secret "} {
 		if strings.HasPrefix(line, p) {
 			return true
 		}
@@ -98,14 +101,16 @@ func consoleSecret(cmd string) bool {
 
 func maskSecret(cmd string) string {
 	f := strings.Fields(cmd)
-	keep := 2
-	if strings.HasPrefix(consoleLine(cmd), "password") {
-		keep = 1
-	}
-	if len(f) <= keep {
+	if len(f) == 0 {
 		return cmd
 	}
-	return strings.Join(f[:keep], " ") + " ••••••"
+	if strings.HasPrefix(consoleLine(cmd), "password") {
+		return "password ••••••"
+	}
+	if len(f) <= 2 {
+		return cmd
+	}
+	return strings.Join(f[:2], " ") + " ••••••"
 }
 
 func (m *Model) radioConsoleKey(s string) tea.Cmd {
@@ -195,6 +200,12 @@ func (m *Model) consoleMsg(msg cliRanMsg) tea.Cmd {
 		reply = "(no reply)"
 	}
 	bad := strings.HasPrefix(reply, "Error") || strings.HasPrefix(reply, "Unknown")
+	if !bad && consoleSecret(msg.cmd) {
+		trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(reply), ">"))
+		if strings.HasPrefix(strings.ToLower(trimmed), "password now:") {
+			reply = "password now: ••••••"
+		}
+	}
 	m.consoleAdd(admin.Line{At: m.now, Error: bad, Text: reply})
 	if !bad && strings.HasPrefix(line, "set ") {
 		return m.loadDevice() // the Device screen shows what the radio now holds

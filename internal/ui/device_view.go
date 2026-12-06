@@ -126,7 +126,7 @@ func (m *Model) deviceStatus(w int) string {
 	parts := th.Fg(th.Dim, false).Render("Battery ") + m.batteryText(m.ready.Self.PubKey, b, true)
 	if dm.storage.TotalKB > 0 {
 		pct := float64(dm.storage.UsedKB) / float64(dm.storage.TotalKB)
-		bar := int(pct*10 + 0.5)
+		bar := min(max(int(pct*10+0.5), 0), 10)
 		parts += th.Fg(th.Dim, false).Render("   Storage ") + th.Fg(th.Cyan, false).Render(strings.Repeat("█", bar)+strings.Repeat("░", 10-bar)) +
 			th.Fg(th.Text, false).Render(fmt.Sprintf(" %d of %d KB", dm.storage.UsedKB, dm.storage.TotalKB))
 	}
@@ -137,9 +137,12 @@ func (m *Model) deviceStatus(w int) string {
 func (m *Model) devEditLines(w int) []string {
 	th, dm := m.th, &m.device
 	rows := m.deviceRows()
-	r := rows[dm.sel]
+	if len(rows) == 0 {
+		return nil
+	}
+	r := rows[min(max(dm.sel, 0), len(rows)-1)]
 	out := []string{th.Fg(th.Muted, true).Render("EDIT " + strings.ToUpper(r.label)), "",
-		th.Fg(th.Magenta, true).Render("▸ ") + dm.input.render(th, w-2, r.id == "import"), ""} // a private key never shows on screen
+		th.Fg(th.Magenta, true).Render("▸ ") + dm.input.render(th, w-2, r.id == "import" || r.id == "pin"), ""} // private keys and PINs never show on screen
 	if r.hint != "" {
 		for _, l := range strings.Split(renderWidth.Wrap(r.hint, w, " "), "\n") {
 			out = append(out, th.Fg(th.Dim, false).Render(l))

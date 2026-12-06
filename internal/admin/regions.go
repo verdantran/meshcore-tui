@@ -1,6 +1,10 @@
 package admin
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/verdantran/meshcore-tui/internal/untrusted"
+)
 
 // Region is one line of the firmware's `region` tree.
 type Region struct {
@@ -21,7 +25,7 @@ func ParseRegions(text string) []Region {
 		}
 		r := Region{Depth: len(l) - len(strings.TrimLeft(l, " "))}
 		f := strings.Fields(l)
-		r.Name = f[0]
+		r.Name = untrusted.Line(f[0])
 		r.Flood = len(f) > 1 && f[1] == "F"
 		if n, ok := strings.CutSuffix(r.Name, "^"); ok {
 			r.Name, r.Home = n, true

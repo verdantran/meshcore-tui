@@ -406,6 +406,9 @@ func (m *Model) adminMsg(msg tea.Msg) tea.Cmd {
 			what := "REQUEST"
 			if j != nil && j.ID == msg.id {
 				what = strings.ToUpper(j.Kind.String())
+				if j.Kind == admin.JobLogin {
+					delete(m.adm.saving, j.Key)
+				}
 			}
 			m.fail(what + "  " + radio.Explain(msg.err))
 			return m.startJob(m.admin.Failed(msg.id, msg.err, now))
@@ -415,6 +418,9 @@ func (m *Model) adminMsg(msg tea.Msg) tea.Cmd {
 	case jobTimeoutMsg:
 		j, _ := m.admin.Running()
 		next, waiting := m.admin.TimedOut(msg.id, now)
+		if waiting && j != nil && j.Kind == admin.JobLogin {
+			delete(m.adm.saving, j.Key)
+		}
 		if waiting && m.adm.background[msg.id] {
 			m.watchMissed(msg.id, "no answer")
 		} else if waiting {
@@ -617,7 +623,10 @@ func (m *Model) nodeListKey(s string) (tea.Cmd, bool) {
 				return nil, true
 			}
 			m.ask("Forget the saved password for "+ct.Name+"?", "forget", func() tea.Cmd {
-				m.opt.Keychain.Forget(ct.Key)
+				if err := m.opt.Keychain.Forget(ct.Key); err != nil {
+					m.fail("PASSWORD  couldn't forget saved password for " + ct.Name + ": " + err.Error())
+					return nil
+				}
 				m.addLog(m.now, "PASSWORD FORGOTTEN  for "+ct.Name, radio.ToneInfo)
 				return nil
 			})
@@ -727,7 +736,10 @@ func (m *Model) refreshPane(ct radio.Contact, sess *admin.Session) tea.Cmd {
 	case paneSettings:
 		if sess.Admin {
 			rows := m.settingRows(sess)
-			return m.sendCommand(m.admin.ReadSettings(ct.Key, rows[min(m.adm.setSel, len(rows)-1)].Group, now))
+			if len(rows) == 0 {
+				return nil
+			}
+			return m.sendCommand(m.admin.ReadSettings(ct.Key, rows[min(max(m.adm.setSel, 0), len(rows)-1)].Group, now))
 		}
 	case paneNeighbours:
 		return m.startJob(m.admin.RequestNeighbours(ct, now))
@@ -800,7 +812,13 @@ func (m *Model) settingsKey(s string, ct radio.Contact, sess *admin.Session) (te
 		return nil, false
 	}
 	rows := m.settingRows(sess)
-	a.setSel = min(a.setSel, len(rows)-1)
+	if len(rows) == 0 {
+		if s == "U" {
+			return m.sendCommand(m.admin.ReadSettings(ct.Key, "", m.now)), true
+		}
+		return nil, false
+	}
+	a.setSel = min(max(a.setSel, 0), len(rows)-1)
 	st := rows[a.setSel]
 	switch s {
 	case "up", "k":
@@ -1100,7 +1118,7 @@ func (m *Model) consoleKey(s string, ct radio.Contact, sess *admin.Session) (tea
 		}
 		a.histAt, a.console = len(a.history[ct.Key]), lineEdit{}
 		if why := dangerous(cmd); why != "" {
-			m.askConfirm(confirmAction{title: strings.ToUpper(cmd) + " ON " + strings.ToUpper(ct.Name), warning: why, commands: []string{cmd}})
+			m.askConfirm(confirmAction{title: strings.ToUpper(admin.Redact(cmd)) + " ON " + strings.ToUpper(ct.Name), warning: why, commands: []string{cmd}})
 			return nil, true
 		}
 		if strings.HasPrefix(consoleLine(cmd), "log erase") {
@@ -1150,7 +1168,7 @@ func (m *Model) adminPromptKey(s string) tea.Cmd {
 		return nil
 	}
 	if s == "esc" {
-		a.prompt = noPrompt
+		a.prompt, a.input = noPrompt, lineEdit{}
 		if sess.State != admin.LoggedIn && sess.State != admin.LoggingIn {
 			m.closeNode()
 		}
@@ -1170,18 +1188,26 @@ func (m *Model) adminPromptKey(s string) tea.Cmd {
 			typing()
 			return nil
 		}
-		a.prompt = noPrompt
+		pw := a.input.text
+		a.prompt, a.input = noPrompt, lineEdit{}
 		delete(a.visited, ct.Key)
 		if a.remember {
-			a.saving[ct.Key] = a.input.text
+			a.saving[ct.Key] = pw
+		} else {
+			delete(a.saving, ct.Key)
 		}
-		return m.startJob(m.admin.Login(ct, a.input.text, m.now))
+		return m.startJob(m.admin.Login(ct, pw, m.now))
 	case promptEdit:
 		if s != "enter" {
 			typing()
 			return nil
 		}
-		st := m.settingRows(sess)[a.setSel]
+		rows := m.settingRows(sess)
+		if len(rows) == 0 {
+			a.prompt = noPrompt
+			return nil
+		}
+		st := rows[min(max(a.setSel, 0), len(rows)-1)]
 		if m.stage(ct, st, strings.TrimSpace(a.input.text)) {
 			a.prompt = noPrompt
 		}
@@ -1196,7 +1222,10 @@ func (m *Model) adminPromptKey(s string) tea.Cmd {
 			m.fail("REGIONS  a region name is one word")
 			return nil
 		}
-		parent := sess.Regions[a.regSel].Name
+		if len(sess.Regions) == 0 {
+			return nil
+		}
+		parent := sess.Regions[min(max(a.regSel, 0), len(sess.Regions)-1)].Name
 		cmd := "region put " + name
 		if parent != "*" {
 			cmd += " " + parent

@@ -9,6 +9,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/verdantran/meshcore-tui/internal/privfile"
 	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
 
@@ -24,12 +25,15 @@ type Keys map[string]map[string]string
 
 // LoadKeys reads keys.toml; a missing file is no rebinding.
 func LoadKeys(path string) (Keys, error) {
-	var raw map[string]any
-	_, err := toml.DecodeFile(path, &raw)
+	data, err := privfile.Read(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Keys{}, nil
 	}
 	if err != nil {
+		return nil, err
+	}
+	var raw map[string]any
+	if _, err := toml.Decode(string(data), &raw); err != nil {
 		return nil, err
 	}
 	k := Keys{}

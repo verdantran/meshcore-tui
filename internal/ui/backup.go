@@ -14,6 +14,7 @@ import (
 	"github.com/verdantran/meshcore-tui/internal/backup"
 	"github.com/verdantran/meshcore-tui/internal/chat"
 	"github.com/verdantran/meshcore-tui/internal/config"
+	"github.com/verdantran/meshcore-tui/internal/privfile"
 	"github.com/verdantran/meshcore-tui/internal/radio"
 	"github.com/verdantran/meshcore-tui/internal/untrusted"
 )
@@ -139,9 +140,9 @@ func (m *Model) openBackup(path string) error {
 			path = filepath.Join(home, rest)
 		}
 	}
-	f, err := os.Open(path)
+	f, err := privfile.OpenRegular(path)
 	if err != nil {
-		return fmt.Errorf("couldn't open %s: %v", filepath.Base(path), err)
+		return fmt.Errorf("couldn't open %s: %v", untrusted.Line(filepath.Base(path)), err)
 	}
 	defer f.Close()
 	b, err := backup.Parse(f)
@@ -230,9 +231,9 @@ func (m *Model) backupKey(s string) tea.Cmd {
 	case "up", "k":
 		b.pick = max(b.pick-1, 0)
 	case "down", "j":
-		b.pick = min(b.pick+1, len(parts)-1)
+		b.pick = min(b.pick+1, max(len(parts)-1, 0))
 	case "space", "x":
-		if b.pick < len(parts) {
+		if b.pick >= 0 && b.pick < len(parts) {
 			b.chosen[parts[b.pick]] = !b.chosen[parts[b.pick]]
 		}
 	case "a":
@@ -257,7 +258,7 @@ func (m *Model) backupKey(s string) tea.Cmd {
 				warning += " This radio is connected over WiFi, so the key crosses your network unencrypted on its way here."
 			}
 			dm.prompt, dm.input, dm.confirm = devConfirm, lineEdit{}, devConfirmation{title: "PUT THE PRIVATE KEY IN THE BACKUP",
-				warning: warning, after: func(m *Model) tea.Cmd { return m.writeBackup() }}
+				warning: warning, word: "export", after: func(m *Model) tea.Cmd { return m.writeBackup() }}
 			return nil
 		}
 		dm.prompt = devNone
@@ -294,7 +295,12 @@ func (m *Model) writeBackup() tea.Cmd {
 	dm.busy["backup"] = m.now
 	return m.radioCall(func(ctx context.Context) tea.Msg {
 		done := func(err error) tea.Msg {
-			f.Close()
+			if err == nil {
+				err = f.Sync()
+			}
+			if cerr := f.Close(); err == nil {
+				err = cerr
+			}
 			if err != nil {
 				os.Remove(path)
 			}
@@ -333,6 +339,9 @@ func (m *Model) writeBackup() tea.Cmd {
 				return done(err)
 			}
 			b.PrivateKey = fmt.Sprintf("%x", k)
+			for i := range k {
+				k[i] = 0
+			}
 		}
 		return done(b.Write(f))
 	})
@@ -357,7 +366,7 @@ func (m *Model) confirmRestore() {
 			warning += " This radio is connected over WiFi, so the key crosses your network unencrypted on its way there."
 		}
 	}
-	dm.prompt, dm.input, dm.confirm = devConfirm, lineEdit{}, devConfirmation{title: "RESTORE " + strings.ToUpper(filepath.Base(b.path)),
+	dm.prompt, dm.input, dm.confirm = devConfirm, lineEdit{}, devConfirmation{title: "RESTORE " + strings.ToUpper(untrusted.Line(filepath.Base(b.path))),
 		warning: warning, word: "restore", after: func(m *Model) tea.Cmd { return m.applyRestore() }}
 }
 
@@ -445,6 +454,9 @@ func (m *Model) applyRestore() tea.Cmd {
 		if chosen[backup.PartKey] {
 			k, _ := b.Key()
 			err := d.ImportKey(ctx, k)
+			for i := range k {
+				k[i] = 0
+			}
 			step("private key", err)
 			msg.key = err == nil
 		}
@@ -457,6 +469,7 @@ func (m *Model) backupMsg(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case backupDoneMsg:
 		delete(dm.busy, "backup")
+		dm.bak = backupState{}
 		if msg.err != nil {
 			dm.failedAt["backup"] = m.now
 			m.fail("BACKUP  " + radio.Explain(msg.err))
@@ -473,6 +486,7 @@ func (m *Model) backupMsg(msg tea.Msg) tea.Cmd {
 		}
 	case restoredMsg:
 		delete(dm.busy, "restore")
+		dm.bak = backupState{}
 		if msg.key {
 			m.expectNewKey()
 		}
@@ -558,7 +572,7 @@ func (m *Model) backupLines(w int) []string {
 	th, b := m.th, &m.device.bak
 	title := "BACK UP THIS RADIO"
 	if b.restoring {
-		title = "RESTORE " + strings.ToUpper(filepath.Base(b.path))
+		title = "RESTORE " + strings.ToUpper(untrusted.Line(filepath.Base(b.path)))
 	}
 	out := []string{th.Fg(th.Muted, true).Render(title) + th.Fg(th.Dim, false).Render("  ·  ↑↓ choose · space tick · a all · enter go ahead · esc cancel"), ""}
 	if b.restoring {
