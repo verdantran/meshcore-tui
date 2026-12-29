@@ -2,6 +2,8 @@ module github.com/verdantran/meshcore-tui
 
 go 1.26.12
 
+toolchain go1.27.5
+
 require (
 	charm.land/bubbletea/v2 v2.1.0
 	charm.land/lipgloss/v2 v2.0.6
